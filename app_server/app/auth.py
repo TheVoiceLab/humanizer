@@ -1,6 +1,6 @@
 """Sign-in providers built on MSAL.
 
-entra    Workforce Entra ID tenant ("Volunteer Login").
+entra    Workforce Entra ID tenant ("Special Needs Children Login").
 external Entra External ID customer tenant ("Public Login", email one-time passcode).
 """
 from dataclasses import dataclass
@@ -25,7 +25,7 @@ def providers(s: Settings) -> dict[str, Provider]:
     if s.entra_client_id and s.entra_client_secret:
         found["entra"] = Provider(
             "entra",
-            "Volunteer Login",
+            "Special Needs Children Login",
             f"https://login.microsoftonline.com/{s.entra_authority_tenant}",
             s.entra_client_id,
             s.entra_client_secret,
