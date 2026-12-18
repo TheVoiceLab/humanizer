@@ -25,7 +25,7 @@ def providers(s: Settings) -> dict[str, Provider]:
     if s.entra_client_id and s.entra_client_secret:
         found["entra"] = Provider(
             "entra",
-            "Hope In Steps Volunteer Login",
+            "Volunteer Login",
             f"https://login.microsoftonline.com/{s.entra_authority_tenant}",
             s.entra_client_id,
             s.entra_client_secret,

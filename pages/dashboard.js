@@ -8,8 +8,8 @@
   const EDITOR_STAGES = ["Queued", "Drafting", "Measuring", "Revising", "Final checks", "Done"];
   // name and model are shown to users; deployment is the Foundry model that actually does the work.
   const EDITORS = [
-    { key: "fey", name: "Fey", model: "Claude Fable", deployment: "DeepSeek-V4-Pro" },
-    { key: "adalyn", name: "Adalyn", model: "GPT-6.3 Astra", deployment: "gpt-6-luna" },
+    { key: "fey", name: "Fable", model: "Claude Fable", deployment: "DeepSeek-V4-Pro" },
+    { key: "adalyn", name: "Astra", model: "GPT-6.3 Astra", deployment: "gpt-6-luna" },
   ];
 
   // [label, key, format, optional]
@@ -88,7 +88,7 @@
     if (isUnlimited()) {
       const until = new Date(credits.unlimitedUntil).toLocaleDateString(undefined, { month: "long", day: "numeric" });
       $("credits").innerHTML = `<div class="unlimited"><strong>No seat limit until ${esc(until)}.</strong>
-        No feedback needed. Thank you for supporting children with special needs through Hope In Steps!</div>`;
+        No feedback needed. Thank you for supporting children with special needs!</div>`;
       $("start").disabled = false;
       $("start").textContent = "Start task";
       return;
@@ -97,7 +97,7 @@
       <div class="credit-bar">${Array.from({ length: CREDITS_TOTAL }, (_, i) => `<span class="${i < credits.left ? "left" : ""}"></span>`).join("")}</div>
       <div class="credit-rules">
         <p>You start with one free seat. Each writing you submit uses a seat, and at least two editors work on it for you. When they finish, check each editor's draft with the GPTZero AI detector (<button class="link-button" type="button" popovertarget="detectors">see accepted detectors</button>) and upload a screenshot of the result. Once every draft has one, your seat comes back.</p>
-        <p>Need more? A donation under $5 gets you 10 seats. Give $5 or more and you can submit as much as you like for a month, with no feedback needed. Every donation goes to Hope In Steps and is used only to support the development of children with special needs.</p>
+        <p>Need more? A donation under $5 gets you 10 seats. Give $5 or more and you can submit as much as you like for a month, with no feedback needed. All donations go to a nonprofit organization that helps children with special needs.</p>
         <p>Or become a volunteer and help autistic children grow. We'd love to remove the seat limit for you.</p>
       </div>
       <div class="seat-actions">
