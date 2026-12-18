@@ -20,9 +20,14 @@ class Provider:
     client_secret: str
 
 
+# Providers turned off for now: not shown on the login page and their sign-in routes answer 404.
+# Remove a key from this set to turn it back on.
+HIDDEN = {"entra"}
+
+
 def providers(s: Settings) -> dict[str, Provider]:
     found: dict[str, Provider] = {}
-    if s.entra_client_id and s.entra_client_secret:
+    if s.entra_client_id and s.entra_client_secret and "entra" not in HIDDEN:
         found["entra"] = Provider(
             "entra",
             "Special Needs Children Login",
@@ -34,7 +39,7 @@ def providers(s: Settings) -> dict[str, Provider]:
         t = s.external_tenant_name
         found["external"] = Provider(
             "external",
-            "Public Login",
+            "Try our service",
             f"https://{t}.ciamlogin.com/{t}.onmicrosoft.com",
             s.external_client_id,
             s.external_client_secret,
