@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DollarEdit</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1 class="logo">Dollar<span>Edit</span></h1>
+  <div class="user">
+    <span id="user-name"></span>
+    <a href="/logout">Sign out</a>
+  </div>
+</header>
+
+<main class="workspace">
+  <div class="inputs">
+    <section class="panel">
+      <div class="panel-head">
+        <h2><label for="source">Your text</label></h2>
+        <span class="count" id="source-count">0 words</span>
+      </div>
+      <span class="hint">The text to rewrite. All of its content is kept.</span>
+      <textarea id="source" placeholder="Paste the text you want rewritten..."></textarea>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2><label for="sample">Style sample</label></h2>
+        <span class="count" id="sample-count">0 words</span>
+      </div>
+      <span class="hint">Writing whose style the rewrite should match.</span>
+      <textarea id="sample" placeholder="Paste a sample of the style you want..."></textarea>
+    </section>
+  </div>
+
+  <div class="controls">
+    <label for="model">Model</label>
+    <select id="model">
+      <option value="gpt-6-luna">gpt-6-luna</option>
+      <option value="DeepSeek-V4-Pro">DeepSeek-V4-Pro</option>
+    </select>
+    <span class="spacer"></span>
+    <button class="button" id="rewrite">Rewrite</button>
+  </div>
+
+  <p id="status" class="notice" role="status" hidden></p>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2><label for="result">Rewritten text</label></h2>
+      <button class="button secondary" id="copy" type="button">Copy</button>
+    </div>
+    <textarea id="result" readonly placeholder="The rewrite appears here."></textarea>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

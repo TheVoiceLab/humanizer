@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard | DollarEdit</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1 class="logo">Dollar<span>Edit</span></h1>
+    <span class="slogan"><strong>Rewrite your text with style.</strong> Try it free. See the difference.</span>
+  </div>
+  <div class="user">
+    <span class="mock-tag">Mock data</span>
+    <span id="user-name">Min</span>
+    <a href="/logout">Sign out</a>
+  </div>
+</header>
+
+<main class="dash">
+  <section class="panel new-task">
+    <div class="panel-head">
+      <h2>New task</h2>
+      <span class="count" id="new-count">0 words</span>
+    </div>
+    <form id="new-form">
+      <input id="new-title" class="input" placeholder="Title (optional)" maxlength="120">
+      <textarea id="new-text" placeholder="Paste your writing here..." required></textarea>
+      <div class="credits" id="credits"></div>
+      <div class="controls">
+        <span class="hint">At least two editors work on each task.</span>
+        <span class="spacer"></span>
+        <button class="button" type="submit" id="start">Start task</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="task-column">
+    <div class="section-head">
+      <h2>Your tasks</h2>
+      <span class="count" id="task-count"></span>
+    </div>
+    <input id="search" class="input search" type="search" placeholder="Search by title..." aria-label="Search tasks by title">
+    <div id="tasks" class="tasks"></div>
+  </section>
+</main>
+
+<dialog id="details" class="details">
+  <div class="details-head">
+    <div>
+      <h2 id="d-title"></h2>
+      <p class="hint" id="d-meta"></p>
+    </div>
+    <button class="icon-button" id="d-close" aria-label="Close">&times;</button>
+  </div>
+  <h3>Writing characteristics</h3>
+  <div id="d-features"></div>
+  <h3>Editor progress</h3>
+  <div id="d-editors" class="editor-grid"></div>
+  <h3>Metrics</h3>
+  <p class="hint">How each editor's version changed the writing. Arrows show the change from your original; green means closer to the style target.</p>
+  <div class="table-wrap"><table id="d-metrics" class="metrics"></table></div>
+</dialog>
+
+<dialog id="feedback" class="details">
+  <div class="details-head">
+    <div>
+      <h2 id="f-title"></h2>
+      <p class="hint">Download the edited drafts, then send feedback to get your seat back.</p>
+    </div>
+    <button class="icon-button" id="f-close" aria-label="Close">&times;</button>
+  </div>
+
+  <h3>1. Download</h3>
+  <p class="hint">Each editor wrote their own draft. Download them one by one, or all at once.</p>
+  <div class="task-actions" id="f-downloads"></div>
+
+  <h3>2. Give feedback, get your seat back</h3>
+  <p class="hint">Check each editor's draft with <a href="https://gptzero.me" target="_blank" rel="noopener">GPTZero</a> (<button class="link-button" type="button" popovertarget="detectors">more detectors coming soon</button>) and upload a screenshot of the result. Every draft needs one to get your seat back.</p>
+  <div id="f-editors" class="editor-grid"></div>
+  <p id="f-status" class="notice" role="status"></p>
+  <div class="controls">
+    <span class="spacer"></span>
+    <button class="button" id="f-submit" type="button">Submit and get seat back</button>
+  </div>
+</dialog>
+
+<div id="detectors" popover class="detectors" aria-labelledby="det-title">
+  <header class="det-head">
+    <div>
+      <h3 id="det-title">Accepted AI detectors</h3>
+      <p>For now, only GPTZero results are accepted. Run each editor's draft through GPTZero, then upload a screenshot of the result.</p>
+    </div>
+    <button class="icon-button" type="button" popovertarget="detectors" popovertargetaction="hide" aria-label="Close">&times;</button>
+  </header>
+
+  <ul class="det-list">
+    <li><a href="https://gptzero.me" target="_blank" rel="noopener"><span class="det-mark">G</span><span class="det-name">GPTZero<small>gptzero.me</small></span></a></li>
+    <!-- Not accepted yet. To enable one, turn its <span class="det-off"> back into an <a href="..."> link. -->
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">T</span><span class="det-name">Turnitin<small>turnitin.com</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">C</span><span class="det-name">Copyleaks<small>copyleaks.com</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">O</span><span class="det-name">Originality.ai<small>originality.ai</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">W</span><span class="det-name">Winston AI<small>gowinston.ai</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">P</span><span class="det-name">Pangram<small>pangram.com</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">Z</span><span class="det-name">ZeroGPT<small>zerogpt.com</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">Q</span><span class="det-name">QuillBot<small>quillbot.com</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">G</span><span class="det-name">Grammarly<small>grammarly.com</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">S</span><span class="det-name">Scribbr<small>scribbr.com</small></span><span class="det-tag">Coming soon</span></span></li>
+    <li><span class="det-off" aria-disabled="true"><span class="det-mark">S</span><span class="det-name">Sapling<small>sapling.ai</small></span><span class="det-tag">Coming soon</span></span></li>
+  </ul>
+
+  <footer class="det-foot">
+    <strong>Screenshot requirements</strong>
+    <ul>
+      <li>The GPTZero name or logo is visible.</li>
+      <li>The result score or verdict is visible.</li>
+      <li>One screenshot per editor's draft.</li>
+    </ul>
+  </footer>
+</div>
+
+<dialog id="donate" class="details donate-dialog">
+  <div class="details-head">
+    <div>
+      <h2>Donate and get more seats</h2>
+      <p class="hint">Donations are used exclusively for the development of children with special needs through <a href="https://proto.hopeinsteps.org/" target="_blank" rel="noopener">Hope In Steps</a>.</p>
+    </div>
+    <button class="icon-button" id="g-close" aria-label="Close">&times;</button>
+  </div>
+  <div class="tiers">
+    <div class="tier" id="tier-seats">
+      <strong>Under $5</strong>
+      <span>Get 10 seats. Feedback returns a seat as usual.</span>
+    </div>
+    <div class="tier" id="tier-unlimited">
+      <strong>$5 or more</strong>
+      <span>No seat limit for one month. No feedback needed.</span>
+    </div>
+  </div>
+  <p class="hint">Rather give your time? <a href="https://hopeinsteps.org/contact.html" target="_blank" rel="noopener">Become a volunteer</a> and help autistic children grow. We'd love to remove the seat limit for you.</p>
+  <div class="amounts" id="g-amounts">
+    <button type="button" class="button small secondary" data-amount="1">$1</button>
+    <button type="button" class="button small secondary" data-amount="3">$3</button>
+    <button type="button" class="button small secondary" data-amount="5">$5</button>
+    <button type="button" class="button small secondary" data-amount="10">$10</button>
+    <label class="custom-amount">$ <input id="g-amount" class="input" type="number" min="1" step="1" value="5" aria-label="Donation amount in dollars"></label>
+  </div>
+  <div class="donate-row">
+    <p id="g-result" class="notice" role="status"></p>
+    <button class="button" id="g-submit" type="button">Donate</button>
+  </div>
+  <p class="hint">Mock: no payment is taken.</p>
+</dialog>
+
+<script src="/dashboard.js"></script>
+</body>
+</html>
