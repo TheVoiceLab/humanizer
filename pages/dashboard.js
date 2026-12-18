@@ -97,7 +97,7 @@
       <div class="credit-bar">${Array.from({ length: CREDITS_TOTAL }, (_, i) => `<span class="${i < credits.left ? "left" : ""}"></span>`).join("")}</div>
       <div class="credit-rules">
         <p>You start with one free seat. Each writing you submit uses a seat, and at least two editors work on it for you. When they finish, check each editor's draft with the GPTZero AI detector (<button class="link-button" type="button" popovertarget="detectors">see accepted detectors</button>) and upload a screenshot of the result. Once every draft has one, your seat comes back.</p>
-        <p>Need more? A donation under $5 gets you 10 seats. Give $5 or more and you can submit as much as you like for a month, with no feedback needed. All donations go to a nonprofit organization that helps children with special needs.</p>
+        <p>Need more? A donation under $5 gets you 10 seats. Give $5 or more and you can submit as much as you like for a month, with no feedback needed. All donations go to the <a href="https://www.asnv.org/" target="_blank" rel="noopener">Autism Society of Northern Virginia</a>, a nonprofit organization that helps children with special needs.</p>
         <p>Or become a volunteer and help autistic children grow. We'd love to remove the seat limit for you.</p>
       </div>
       <div class="seat-actions">
