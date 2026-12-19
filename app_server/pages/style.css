@@ -148,8 +148,6 @@ select { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 1
 .prose p:last-child { margin-bottom: 0; }
 .prose .lead { font-weight: 600; font-size: 1.1rem; }
 .features { margin: 0 0 1rem; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
-.cta { margin-top: 3rem; text-align: center; }
-.cta-line { margin: 0; font-size: 1.3rem; font-weight: 600; }
 .back-link { color: var(--muted); font-size: 0.9rem; text-decoration: none; }
 .back-link:hover { color: var(--brand); }
 .footer { padding: 2rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
