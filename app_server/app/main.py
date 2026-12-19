@@ -11,7 +11,7 @@ from .config import get_settings
 
 log = logging.getLogger("app_server")
 settings = get_settings()
-PAGES = Path(__file__).resolve().parents[2] / "pages"  # humanizer/pages
+PAGES = Path(__file__).resolve().parents[1] / "pages"  # app_server/pages
 HOME = "/app.html"  # where signed-in users land; "/" is the sign-in page
 
 app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
