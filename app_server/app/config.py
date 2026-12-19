@@ -15,7 +15,7 @@ def _split(value: str) -> list[str]:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
-    app_name: str = "DollarEdit"
+    app_name: str = "Essay.Doctor"
     base_url: str = "http://localhost:8000"
     session_secret: str
     cookie_secure: bool = False

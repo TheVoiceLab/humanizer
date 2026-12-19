@@ -125,3 +125,31 @@ textarea[readonly] { background: #fafafa; }
 .controls label { color: var(--muted); font-size: 0.95rem; }
 select { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .spacer { flex: 1; }
+
+/* Home (intro page) */
+.logo-link { text-decoration: none; color: inherit; }
+.nav { display: flex; gap: 0.6rem; }
+.nav .button { padding: 0.5rem 1rem; }
+.home { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 4rem; }
+.hero { padding: 5rem 0 3.5rem; text-align: center; display: grid; gap: 1rem; }
+.hero h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.15; letter-spacing: -0.02em; }
+.hero-sub { margin: 0; font-size: 1.3rem; }
+.hero-note { margin: 0; color: var(--muted); font-size: 1.1rem; }
+.hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 1rem; }
+.prose {
+  margin-top: 1.5rem;
+  padding: 2rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.prose h2 { margin: 0 0 1rem; font-size: 1.5rem; }
+.prose p { margin: 0 0 1rem; }
+.prose p:last-child { margin-bottom: 0; }
+.prose .lead { font-weight: 600; font-size: 1.1rem; }
+.features { margin: 0 0 1rem; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
+.cta { margin-top: 3rem; text-align: center; }
+.cta-line { margin: 0; font-size: 1.3rem; font-weight: 600; }
+.back-link { color: var(--muted); font-size: 0.9rem; text-decoration: none; }
+.back-link:hover { color: var(--brand); }
+.footer { padding: 2rem; text-align: center; color: var(--muted); font-size: 0.9rem; }

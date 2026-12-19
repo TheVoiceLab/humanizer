@@ -12,7 +12,7 @@ from .config import get_settings
 log = logging.getLogger("app_server")
 settings = get_settings()
 PAGES = Path(__file__).resolve().parents[1] / "pages"  # app_server/pages
-HOME = "/app.html"  # where signed-in users land; "/" is the sign-in page
+HOME = "/app.html"  # where signed-in users land; "/" is the intro page
 
 app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
@@ -63,7 +63,7 @@ def api_user(request: Request) -> dict:
 def root(request: Request):
     if current_user(request):
         return RedirectResponse(HOME)
-    return FileResponse(PAGES / "login.html")
+    return FileResponse(PAGES / "home.html")
 
 
 @app.get("/login", include_in_schema=False)
