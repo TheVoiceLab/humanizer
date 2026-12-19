@@ -1,6 +1,11 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# app_server/.env, found no matter which folder the server is started from.
+# On Vercel there is no .env file; settings come from the project's environment variables.
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
 def _split(value: str) -> list[str]:
@@ -8,7 +13,7 @@ def _split(value: str) -> list[str]:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     app_name: str = "DollarEdit"
     base_url: str = "http://localhost:8000"
