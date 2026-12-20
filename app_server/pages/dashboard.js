@@ -25,6 +25,87 @@
     ["Wording changed from original", "changed", "%"],
   ];
 
+  // ---------------------------------------------------------------------------------------
+  // Tools. Each tool has its own working panel (fields) and its own task history.
+  // To add a tool, add an entry here: a tab, a form and a filtered history appear automatically.
+  //   key       id used in tasks and the URL (#plot)
+  //   fields()  HTML for the working panel; the main text box must have id="new-text"
+  //   read()    returns { title, text, options: [[label, value], ...] } from the form
+  //   metrics   true if the style metrics table applies to its results
+  // ---------------------------------------------------------------------------------------
+  const TECHNIQUES = [
+    ["Kishōtenketsu", "Four parts: introduction, development, twist, reconciliation. No central conflict needed."],
+    ["Three-act structure", "Setup, confrontation, resolution."],
+    ["Hero's journey", "Call to adventure, trials, transformation, return."],
+    ["In medias res", "Open in the middle of the action, then fill in what came before."],
+    ["Nonlinear / flashback", "Tell events out of order to build meaning."],
+    ["Freytag's pyramid", "Exposition, rising action, climax, falling action, resolution."],
+    ["Fichtean curve", "A run of rising crises from the very first page."],
+    ["Frame story", "A story told inside another story."],
+    ["Circular ending", "End where you began, but changed."],
+    ["Seven-point structure", "Hook, turns, pinches, midpoint, resolution."],
+  ];
+
+  const TOOLS = [
+    {
+      key: "line", name: "Line Editor", icon: "✎", tagline: "Make your writing sound human",
+      blurb: "Paste your draft. Our editors rewrite it so it reads naturally and vividly, keeping all of your content.",
+      start: "Start task", metrics: true,
+      fields: () => `
+        <input id="nt-title" class="input" placeholder="Title (optional)" maxlength="120">
+        <textarea id="new-text" placeholder="Paste your writing here..." required></textarea>`,
+      read: () => ({ title: $("nt-title").value.trim(), text: $("new-text").value, options: [] }),
+    },
+    {
+      key: "plot", name: "Plot Maker", icon: "⟲", tagline: "Reshape a story with a plot technique",
+      blurb: "Paste your story and pick a plot technique. Our editors restructure it with that technique, keeping your characters and events.",
+      start: "Start task", metrics: false,
+      fields: () => `
+        <input id="nt-title" class="input" placeholder="Title (optional)" maxlength="120">
+        <textarea id="new-text" placeholder="Paste your story here..." required></textarea>
+        <fieldset class="choices"><legend>Plot technique</legend>
+          <div class="technique-grid">${TECHNIQUES.map(([name, desc], i) => `
+            <label class="technique"><input type="radio" name="nt-technique" value="${esc(name)}"${i === 0 ? " checked" : ""}>
+              <span><strong>${esc(name)}</strong><small>${esc(desc)}</small></span></label>`).join("")}
+          </div></fieldset>`,
+      read: () => ({
+        title: $("nt-title").value.trim(), text: $("new-text").value,
+        options: [["Technique", document.querySelector('input[name="nt-technique"]:checked').value]],
+      }),
+    },
+    {
+      key: "describe", name: "Description Generator", icon: "✦", tagline: "Turn a target or scene into vivid prose",
+      blurb: "Describe a target or scene in a few words. Our editors write a vivid, human description of it.",
+      start: "Generate", metrics: false,
+      fields: () => `
+        <textarea id="new-text" class="short" maxlength="600" required
+          placeholder="A target or scene, e.g. a rainy night outside a hospital emergency room"></textarea>
+        <div class="option-row">
+          <label>Tone<select id="nt-tone" class="input">
+            ${["Calm", "Tense", "Joyful", "Eerie", "Nostalgic", "Melancholy"].map((o) => `<option>${o}</option>`).join("")}</select></label>
+          <label>Point of view<select id="nt-pov" class="input">
+            ${["First person", "Third person", "Second person"].map((o) => `<option>${o}</option>`).join("")}</select></label>
+          <label>Length<select id="nt-length" class="input">
+            <option>Short (~100 words)</option><option selected>Medium (~250 words)</option><option>Long (~500 words)</option></select></label>
+        </div>
+        <fieldset class="choices"><legend>Senses to focus on</legend>
+          <div class="sense-row">${["Sight", "Sound", "Smell", "Touch", "Taste"].map((s, i) => `
+            <label class="sense"><input type="checkbox" name="nt-sense" value="${s}"${i < 2 ? " checked" : ""}> ${s}</label>`).join("")}
+          </div></fieldset>`,
+      read: () => {
+        const text = $("new-text").value;
+        const senses = [...document.querySelectorAll('input[name="nt-sense"]:checked')].map((c) => c.value);
+        return {
+          title: text.trim().replace(/\s+/g, " ").slice(0, 70) + (text.trim().length > 70 ? "…" : ""), text,
+          options: [["Tone", $("nt-tone").value], ["Point of view", $("nt-pov").value],
+                    ["Length", $("nt-length").value], ["Senses", senses.join(", ") || "Any"]],
+        };
+      },
+    },
+  ];
+  const toolOf = (key) => TOOLS.find((t) => t.key === key) || TOOLS[0];
+  let activeTool = toolOf(location.hash.slice(1)).key;
+
   const fmt = (v, f) => (v == null ? "–" : f === "%" ? `${Math.round(v * 100)}%` : f === "i" ? v.toLocaleString() : v.toFixed(1));
 
   const now = Date.now();
@@ -73,39 +154,63 @@
     },
   ];
 
+  // The tasks above are Line Editor tasks; these show the other tools' histories.
+  tasks.forEach((t) => { t.tool = t.tool || "line"; t.options = t.options || []; });
+  tasks.push(
+    {
+      id: "p1", tool: "plot", title: "Christmas at Laolao's", options: [["Technique", "Kishōtenketsu"]],
+      created: now - 5 * 3600e3, words: 2310, status: "done", stage: 4,
+      editors: [
+        { ...EDITORS[0], status: "done", stage: 5, times: ["0:00", "0:04", "1:40", "1:41", "3:02", "3:03"] },
+        { ...EDITORS[1], status: "done", stage: 5, times: ["0:00", "0:05", "2:10", "2:11", null, "2:12"], skipped: [3] },
+      ],
+      feedback: {}, credited: false, metrics: {},
+    },
+    {
+      id: "d1", tool: "describe", title: "A rainy night outside a hospital emergency room",
+      options: [["Tone", "Tense"], ["Point of view", "First person"], ["Length", "Medium (~250 words)"], ["Senses", "Sight, Sound, Smell"]],
+      created: now - 60e3, words: 250, status: "running", stage: 2,
+      editors: [
+        { ...EDITORS[0], status: "running", stage: 2, times: ["0:00", "0:03", "0:31"] },
+        { ...EDITORS[1], status: "running", stage: 4, times: ["0:00", "0:02", "0:25", "0:26", "0:40"] },
+      ],
+      feedback: {}, credited: false, metrics: {},
+    },
+  );
+
   // Up to 10 seats. A new user has 1 free seat. A task uses 1 seat; feedback for every editor returns it.
   const CREDITS_TOTAL = 10;
   const FREE_SEATS = 1;
-  // Donating: under $5 gives 10 seats; $5 or more removes the seat limit (and feedback) for a month.
-  const UNLIMITED_FROM = 5;
-  const credits = { left: FREE_SEATS, unlimitedUntil: null }; // mock: shows what a new user starts with
-  const isUnlimited = () => credits.unlimitedUntil && credits.unlimitedUntil > Date.now();
+  // Membership: $1.99 a month removes the seat limit and the need for feedback. Renews monthly.
+  const MEMBER_PRICE = "$1.99";
+  const credits = { left: FREE_SEATS, member: false }; // mock: shows what a new user starts with
+  const isUnlimited = () => credits.member;
 
   const finished = (t) => t.editors.filter((e) => e.status === "done");
   const uploadedCount = (t) => finished(t).filter((e) => t.feedback[e.key]).length;
 
   function renderCredits() {
     if (isUnlimited()) {
-      const until = new Date(credits.unlimitedUntil).toLocaleDateString(undefined, { month: "long", day: "numeric" });
-      $("credits").innerHTML = `<div class="unlimited"><strong>No seat limit until ${esc(until)}.</strong>
-        No feedback needed. Thank you for supporting children with special needs!</div>`;
+      const when = billing.endsOn ? `Your membership ends on ${esc(billing.endsOn)}.`
+        : billing.renewsOn ? `Renews on ${esc(billing.renewsOn)}.` : `${MEMBER_PRICE}/month, cancel anytime.`;
+      $("credits").innerHTML = `<div class="unlimited"><strong>You're a member.</strong>
+        No seat limit and no feedback needed. ${when}</div>
+        ${billing.live ? '<div class="seat-actions"><button class="button small secondary" type="button" id="manage-membership">Manage or cancel membership</button></div>' : ""}`;
       $("start").disabled = false;
-      $("start").textContent = "Start task";
+      $("start").textContent = toolOf(activeTool).start;
       return;
     }
     $("credits").innerHTML = `<span><strong>${credits.left}</strong> out of ${CREDITS_TOTAL} seats left</span>
       <div class="credit-bar">${Array.from({ length: CREDITS_TOTAL }, (_, i) => `<span class="${i < credits.left ? "left" : ""}"></span>`).join("")}</div>
       <div class="credit-rules">
         <p>You start with one free seat. Each writing you submit uses a seat, and at least two editors work on it for you. When they finish, check each editor's draft with the GPTZero AI detector (<button class="link-button" type="button" popovertarget="detectors">see accepted detectors</button>) and upload a screenshot of the result. Once every draft has one, your seat comes back.</p>
-        <p>Need more? A donation under $5 gets you 10 seats. Give $5 or more and you can submit as much as you like for a month, with no feedback needed. All donations go to the <a href="https://www.asnv.org/" target="_blank" rel="noopener">Autism Society of Northern Virginia</a>, a nonprofit organization that helps children with special needs.</p>
-        <p>Or become a volunteer and help autistic children grow. We'd love to remove the seat limit for you.</p>
+        <p>Want more? Become a member for ${MEMBER_PRICE} a month: no seat limit and no feedback needed. Cancel anytime.</p>
       </div>
       <div class="seat-actions">
-        <button class="button small secondary" type="button" id="open-donate">Donate for more seats</button>
-        <a class="button small secondary" href="https://hopeinsteps.org/contact.html" target="_blank" rel="noopener">Become a volunteer</a>
+        <button class="button small secondary" type="button" id="open-membership">Become a member, ${MEMBER_PRICE}/month</button>
       </div>`;
     $("start").disabled = credits.left <= 0;
-    $("start").textContent = credits.left > 0 ? "Start task" : "No seats left";
+    $("start").textContent = credits.left > 0 ? toolOf(activeTool).start : "No seats left";
   }
 
   function feedbackState(t) {
@@ -178,14 +283,54 @@
     return title.split(re).map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join("");
   }
 
+  // Tabs and the working panel for the active tool.
+  function renderTools() {
+    $("tools").innerHTML = TOOLS.map((tool) => {
+      const running = tasks.filter((t) => t.tool === tool.key && t.status === "running").length;
+      const selected = tool.key === activeTool;
+      return `<button class="tool-tab" role="tab" type="button" data-tool="${tool.key}" aria-selected="${selected}">
+        <span class="tool-icon" aria-hidden="true">${tool.icon}</span>
+        <span class="tool-text"><strong>${esc(tool.name)}</strong><small>${esc(tool.tagline)}</small></span>
+        ${running ? `<span class="tool-badge" title="${running} running">${running}</span>` : ""}
+      </button>`;
+    }).join("");
+  }
+
+  function renderPanel() {
+    const tool = toolOf(activeTool);
+    $("tool-title").textContent = `New ${tool.name} task`;
+    $("tool-blurb").textContent = tool.blurb;
+    $("tool-fields").innerHTML = tool.fields();
+    $("history-title").textContent = `${tool.name} history`;
+    $("new-count").textContent = "0 words";
+    renderCredits();
+  }
+
+  function selectTool(key) {
+    activeTool = toolOf(key).key;
+    history.replaceState(null, "", `#${activeTool}`);
+    $("search").value = "";
+    renderTools();
+    renderPanel();
+    render();
+  }
+
+  $("tools").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-tool]");
+    if (b) selectTool(b.dataset.tool);
+  });
+
   function render() {
+    renderTools();
     const query = $("search").value.trim();
-    const shown = tasks.filter((t) => titleMatches(t.title, query));
+    const mine = tasks.filter((t) => t.tool === activeTool);
+    const shown = mine.filter((t) => titleMatches(t.title, query));
     $("task-count").textContent = query
-      ? `${shown.length} of ${tasks.length}`
-      : `${tasks.length} task${tasks.length === 1 ? "" : "s"}`;
+      ? `${shown.length} of ${mine.length}`
+      : `${mine.length} task${mine.length === 1 ? "" : "s"}`;
     if (!shown.length) {
-      $("tasks").innerHTML = `<p class="empty">${query ? "No task titles match your search." : "No tasks yet."}</p>`;
+      $("tasks").innerHTML = `<p class="empty">${query ? "No task titles match your search."
+        : `No ${esc(toolOf(activeTool).name)} tasks yet. Start one on the left.`}</p>`;
       return;
     }
     $("tasks").innerHTML = shown.map((t) => {
@@ -198,11 +343,14 @@
           <span class="badge ${t.status}">${t.status === "running" ? "In progress" : t.status === "done" ? "Finished" : "Failed"}</span>
           <span class="task-meta">${t.words.toLocaleString()} words · ${ago(t.created)}</span>
         </div>
+        ${t.options.length ? `<div class="task-options">${t.options.map(([k, v]) =>
+          `<span class="opt-chip"><span>${esc(k)}</span> ${esc(v)}</span>`).join("")}</div>` : ""}
         <div class="editor-progress">${t.editors.map((e) => editorRow(e, t)).join("")}</div>
         <div class="task-actions">
           ${action}
           <span class="spacer"></span>
-          <button class="button small secondary" data-details="${t.id}">Writing characteristics &amp; editor progress</button>
+          <button class="button small secondary" data-details="${t.id}">${toolOf(t.tool).metrics
+            ? "Writing characteristics &amp; editor progress" : "Task details &amp; editor progress"}</button>
         </div>
       </article>`;
     }).join("");
@@ -210,11 +358,29 @@
 
   function openDetails(id) {
     const t = tasks.find((x) => x.id === id);
+    const tool = toolOf(t.tool);
     $("d-title").textContent = t.title;
-    $("d-meta").textContent = `${t.genre || "Genre pending"} · ${t.words.toLocaleString()} words · started ${ago(t.created)}`;
+    $("d-meta").textContent = `${tool.name} · ${tool.metrics ? `${t.genre || "Genre pending"} · ` : ""}${t.words.toLocaleString()} words · started ${ago(t.created)}`;
+
+    $("d-request-section").hidden = !t.options.length;
+    $("d-request").innerHTML = `<div class="features">${t.options.map(([k, v]) =>
+      `<div class="feature"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}</div>`;
+    $("d-features-section").hidden = !tool.metrics;
+    $("d-metrics-section").hidden = !tool.metrics;
+    if (!tool.metrics) {
+      $("d-editors").innerHTML = editorCards(t);
+      $("details").showModal();
+      return;
+    }
 
     $("d-features").innerHTML = features(t);
-    $("d-editors").innerHTML = t.editors.map((e) => {
+    $("d-editors").innerHTML = editorCards(t);
+    metricsTable(t);
+    $("details").showModal();
+  }
+
+  function editorCards(t) {
+    return t.editors.map((e) => {
       const rows = EDITOR_STAGES.map((s, i) => {
         const skipped = (e.skipped || []).includes(i);
         const cls = skipped ? "skipped" : e.status === "done" || i < e.stage ? "done" : i === e.stage && e.status === "running" ? "active" : "";
@@ -225,7 +391,9 @@
       return `<div class="editor-card"><h4><span class="dot ${e.status}"></span>${esc(e.name)} <span class="hint">${esc(e.model)}</span></h4>
         <ol class="timeline">${rows}</ol>${action}</div>`;
     }).join("");
+  }
 
+  function metricsTable(t) {
     const cols = t.editors.filter((e) => t.metrics[e.key]);
     const head = `<thead><tr><th>Metric</th><th>Original</th><th>Style target</th>${cols.map((e) => `<th>${esc(e.name)}</th>`).join("")}</tr></thead>`;
     const body = METRICS.map(([label, key, f, optional]) => {
@@ -246,7 +414,6 @@
       return `<tr><td>${esc(label)}${optional ? ' <span class="opt">(nice to have)</span>' : ""}</td><td>${fmt(o, f)}</td><td class="target">${fmt(target, f)}</td>${cells}</tr>`;
     }).join("");
     $("d-metrics").innerHTML = head + `<tbody>${body}</tbody>`;
-    $("details").showModal();
   }
 
   // One file per editor draft.
@@ -293,7 +460,7 @@
       status.textContent = "Thank you! Your seat for this task has been returned.";
     } else if (isUnlimited()) {
       status.className = "notice success";
-      status.textContent = "No feedback needed this month, thanks to your donation. Screenshots are still welcome.";
+      status.textContent = "As a member, you don't need to send feedback. Screenshots are still welcome.";
       $("f-submit").hidden = true;
       return;
     } else {
@@ -375,7 +542,10 @@
 
   $("search").addEventListener("input", render);
 
-  $("new-text").addEventListener("input", () => { $("new-count").textContent = `${words($("new-text").value)} words`; });
+  // The fields are rebuilt per tool, so listen on the form.
+  $("new-form").addEventListener("input", (ev) => {
+    if (ev.target.id === "new-text") $("new-count").textContent = `${words(ev.target.value)} words`;
+  });
 
   // New task: added to the top and walked through the stages on a timer, to show the flow.
   $("new-form").addEventListener("submit", (ev) => {
@@ -385,11 +555,14 @@
       credits.left -= 1;
     }
     renderCredits();
-    const text = $("new-text").value;
-    const n = words(text);
+    const tool = toolOf(activeTool);
+    const req = tool.read();
+    const text = req.text;
+    const n = tool.key === "describe" ? ({ Short: 100, Medium: 250, Long: 500 }[$("nt-length").value.split(" ")[0]] || 250) : words(text);
     const id = `t${Date.now()}`;
     const task = {
-      id, title: $("new-title").value.trim() || text.trim().split(/\s+/).slice(0, 6).join(" ") + "…",
+      id, tool: tool.key, options: req.options,
+      title: req.title || text.trim().split(/\s+/).slice(0, 6).join(" ") + "…",
       created: Date.now(), words: n, status: "running", stage: 0, original: text,
       editors: EDITORS.map((e) => ({ ...e, status: "running", stage: 0, times: ["0:00"] })),
       feedback: {}, credited: false,
@@ -399,8 +572,7 @@
       },
     };
     tasks.unshift(task);
-    ev.target.reset();
-    $("new-count").textContent = "0 words";
+    renderPanel();
     render();
 
     let tick = 0;
@@ -431,46 +603,64 @@
     }, 1500);
   });
 
-  // Donate dialog (mock: no payment).
-  function amount() { return Math.max(0, Math.floor(Number($("g-amount").value) || 0)); }
+  // Membership. When the server has Stripe set up and the user is signed in, the buttons use
+  // real Stripe Checkout and the Stripe Customer Portal; otherwise they stay a mock.
+  const billing = { live: false, testMode: false, renewsOn: null, endsOn: null };
 
-  function renderDonate() {
-    const a = amount();
-    const unlimited = a >= UNLIMITED_FROM;
-    $("tier-seats").classList.toggle("active", a > 0 && !unlimited);
-    $("tier-unlimited").classList.toggle("active", unlimited);
-    $("g-result").textContent = a <= 0 ? "Enter an amount of at least $1."
-      : unlimited ? `$${a}: no seat limit and no feedback needed for one month.`
-      : `$${a}: you get 10 seats.`;
-    $("g-submit").disabled = a <= 0;
-    $("g-submit").textContent = a > 0 ? `Donate $${a}` : "Donate";
+  async function loadMembership() {
+    try {
+      const res = await fetch("/api/membership", { credentials: "same-origin" });
+      if (!res.ok) return; // 401 not signed in, 503 Stripe not set up: keep the mock
+      const m = await res.json();
+      Object.assign(billing, { live: true, testMode: m.testMode, renewsOn: m.renewsOn, endsOn: m.endsOn });
+      credits.member = m.member;
+      $("m-note").textContent = (m.testMode ? "Stripe test mode: use card 4242 4242 4242 4242." : "Payments are handled securely by Stripe.")
+        + (m.mockCustomer ? ` Testing as ${m.mockCustomer}.` : "");
+      if (m.mockCustomer) $("user-name").textContent = `${m.mockCustomer} (test)`;
+      renderCredits();
+      render();
+    } catch (e) { /* offline or no server: keep the mock */ }
+  }
+
+  async function goToStripe(path, button) {
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "Opening Stripe…";
+    try {
+      const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.detail || "Something went wrong. Please try again.");
+      location.href = data.url;
+    } catch (e) {
+      alert(e.message);
+      button.disabled = false;
+      button.textContent = label;
+    }
   }
 
   document.addEventListener("click", (ev) => {
-    if (ev.target.closest("#open-donate")) { renderDonate(); $("donate").showModal(); }
+    if (ev.target.closest("#open-membership")) $("membership").showModal();
+    const manage = ev.target.closest("#manage-membership");
+    if (manage) goToStripe("/api/membership/portal", manage);
   });
-  $("g-amounts").addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-amount]");
-    if (b) { $("g-amount").value = b.dataset.amount; renderDonate(); }
-  });
-  $("g-amount").addEventListener("input", renderDonate);
-  $("g-submit").addEventListener("click", () => {
-    const a = amount();
-    if (a <= 0) return;
-    if (a >= UNLIMITED_FROM) {
-      const until = new Date();
-      until.setMonth(until.getMonth() + 1);
-      credits.unlimitedUntil = until.getTime();
-    } else {
-      credits.left = CREDITS_TOTAL;
-    }
-    $("donate").close();
+  $("m-submit").addEventListener("click", () => {
+    if (billing.live) { goToStripe("/api/membership/checkout", $("m-submit")); return; }
+    credits.member = true; // mock
+    $("membership").close();
     renderCredits();
     render();
   });
-  $("g-close").addEventListener("click", () => $("donate").close());
-  $("donate").addEventListener("click", (ev) => { if (ev.target === $("donate")) $("donate").close(); });
 
-  renderCredits();
+  // Back from Stripe Checkout.
+  const back = new URLSearchParams(location.search).get("membership");
+  if (back) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (back === "success") alert("Welcome! Your membership is active.");
+  }
+  loadMembership();
+  $("m-close").addEventListener("click", () => $("membership").close());
+  $("membership").addEventListener("click", (ev) => { if (ev.target === $("membership")) $("membership").close(); });
+
+  renderPanel();
   render();
 })();

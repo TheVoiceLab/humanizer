@@ -20,27 +20,30 @@
   </div>
 </header>
 
+<!-- Tool tabs are built from the TOOLS list in dashboard.js; add a tool there to get a new tab. -->
+<nav class="tools" id="tools" role="tablist" aria-label="Tools"></nav>
+
 <main class="dash">
-  <section class="panel new-task">
+  <section class="panel new-task" role="tabpanel">
     <div class="panel-head">
-      <h2>New task</h2>
+      <h2 id="tool-title">New task</h2>
       <span class="count" id="new-count">0 words</span>
     </div>
     <form id="new-form">
-      <input id="new-title" class="input" placeholder="Title (optional)" maxlength="120">
-      <textarea id="new-text" placeholder="Paste your writing here..." required></textarea>
-      <div class="credits" id="credits"></div>
+      <p class="hint" id="tool-blurb"></p>
+      <div id="tool-fields" class="tool-fields"></div>
       <div class="controls">
         <span class="hint">At least two editors work on each task.</span>
         <span class="spacer"></span>
         <button class="button" type="submit" id="start">Start task</button>
       </div>
+      <div class="credits" id="credits"></div>
     </form>
   </section>
 
   <section class="task-column">
     <div class="section-head">
-      <h2>Your tasks</h2>
+      <h2 id="history-title">Your tasks</h2>
       <span class="count" id="task-count"></span>
     </div>
     <input id="search" class="input search" type="search" placeholder="Search by title..." aria-label="Search tasks by title">
@@ -56,13 +59,21 @@
     </div>
     <button class="icon-button" id="d-close" aria-label="Close">&times;</button>
   </div>
-  <h3>Writing characteristics</h3>
-  <div id="d-features"></div>
+  <div id="d-request-section">
+    <h3>Your request</h3>
+    <div id="d-request"></div>
+  </div>
+  <div id="d-features-section">
+    <h3>Writing characteristics</h3>
+    <div id="d-features"></div>
+  </div>
   <h3>Editor progress</h3>
   <div id="d-editors" class="editor-grid"></div>
-  <h3>Metrics</h3>
-  <p class="hint">How each editor's version changed the writing. Arrows show the change from your original; green means closer to the style target.</p>
-  <div class="table-wrap"><table id="d-metrics" class="metrics"></table></div>
+  <div id="d-metrics-section">
+    <h3>Metrics</h3>
+    <p class="hint">How each editor's version changed the writing. Arrows show the change from your original; green means closer to the style target.</p>
+    <div class="table-wrap"><table id="d-metrics" class="metrics"></table></div>
+  </div>
 </dialog>
 
 <dialog id="feedback" class="details">
@@ -122,37 +133,28 @@
   </footer>
 </div>
 
-<dialog id="donate" class="details donate-dialog">
+<dialog id="membership" class="details member-dialog">
   <div class="details-head">
     <div>
-      <h2>Donate and get more seats</h2>
-      <p class="hint">All donations go to the <a href="https://www.asnv.org/" target="_blank" rel="noopener">Autism Society of Northern Virginia</a>, a nonprofit organization that helps children with special needs.</p>
+      <h2>Essay.Doctor Membership</h2>
+      <p class="hint">One simple plan. Cancel anytime.</p>
     </div>
-    <button class="icon-button" id="g-close" aria-label="Close">&times;</button>
+    <button class="icon-button" id="m-close" aria-label="Close">&times;</button>
   </div>
-  <div class="tiers">
-    <div class="tier" id="tier-seats">
-      <strong>Under $5</strong>
-      <span>Get 10 seats. Feedback returns a seat as usual.</span>
-    </div>
-    <div class="tier" id="tier-unlimited">
-      <strong>$5 or more</strong>
-      <span>No seat limit for one month. No feedback needed.</span>
-    </div>
+  <div class="plan">
+    <div class="plan-price"><strong>$1.99</strong><span>/ month</span></div>
+    <ul class="plan-perks">
+      <li>No seat limit: start as many tasks as you like</li>
+      <li>No feedback needed to get seats back</li>
+      <li>Every tool: Line Editor, Plot Maker, Description Generator and more to come</li>
+      <li>Renews monthly. Cancel anytime.</li>
+    </ul>
   </div>
-  <p class="hint">Rather give your time? <a href="https://hopeinsteps.org/contact.html" target="_blank" rel="noopener">Become a volunteer</a> and help autistic children grow. We'd love to remove the seat limit for you.</p>
-  <div class="amounts" id="g-amounts">
-    <button type="button" class="button small secondary" data-amount="1">$1</button>
-    <button type="button" class="button small secondary" data-amount="3">$3</button>
-    <button type="button" class="button small secondary" data-amount="5">$5</button>
-    <button type="button" class="button small secondary" data-amount="10">$10</button>
-    <label class="custom-amount">$ <input id="g-amount" class="input" type="number" min="1" step="1" value="5" aria-label="Donation amount in dollars"></label>
+  <div class="member-row">
+    <p class="notice">Free plan: 1 seat, returned when you send feedback for every draft.</p>
+    <button class="button" id="m-submit" type="button">Become a member</button>
   </div>
-  <div class="donate-row">
-    <p id="g-result" class="notice" role="status"></p>
-    <button class="button" id="g-submit" type="button">Donate</button>
-  </div>
-  <p class="hint">Mock: no payment is taken.</p>
+  <p class="hint" id="m-note">Mock: no payment is taken.</p>
 </dialog>
 
 <script src="/dashboard.js"></script>

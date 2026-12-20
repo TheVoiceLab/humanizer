@@ -1,12 +1,13 @@
 import logging
 from pathlib import Path
 
+import stripe
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth
+from . import auth, billing
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -142,6 +143,67 @@ def session_status(request: Request):
         return JSONResponse({"signedIn": False}, headers={"Cache-Control": "no-store"})
     first = (user.get("name") or "").split(" ")[0][:40] or None
     return JSONResponse({"signedIn": True, "firstName": first}, headers={"Cache-Control": "no-store"})
+
+
+def _billing_ready() -> None:
+    if not billing.configured(get_settings()):
+        raise HTTPException(503, "Membership billing isn't set up yet")
+
+
+def _json_post(request: Request) -> None:
+    # JSON only: other sites can't send this cross-origin without a CORS preflight, which we don't allow.
+    if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+        raise HTTPException(415, "Send JSON")
+
+
+def _stripe_call(fn, *args):
+    try:
+        return fn(*args)
+    except billing.BillingError as e:
+        raise HTTPException(400, str(e))
+    except stripe.StripeError as e:
+        log.warning("Stripe call failed: %s", getattr(e, "code", None) or type(e).__name__)
+        raise HTTPException(502, "We couldn't reach our payment provider. Please try again.")
+
+
+def billing_user(request: Request) -> dict:
+    """The signed-in user; or, for testing with a Stripe test key, MOCK_CUSTOMER_EMAIL."""
+    user = current_user(request)
+    if user and user.get("id"):
+        return user
+    s = get_settings()
+    if s.mock_customer_email and billing.test_mode(s):
+        return {"id": "mock-customer", "email": s.mock_customer_email, "name": "Mock Customer", "mock": True}
+    raise HTTPException(401, "Not signed in")
+
+
+@app.get("/api/membership")
+def get_membership(user: dict = Depends(billing_user)):
+    """Is the signed-in user a member? Checked live with Stripe."""
+    _billing_ready()
+    s = get_settings()
+    state = _stripe_call(billing.membership, s, user.get("email"))
+    return JSONResponse({**state, "price": "$1.99", "testMode": billing.test_mode(s),
+                         "mockCustomer": user.get("email") if user.get("mock") else None},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/membership/checkout")
+def membership_checkout(request: Request, user: dict = Depends(billing_user)):
+    """Start Stripe Checkout for the $1.99/month membership; returns the URL to go to."""
+    _billing_ready()
+    _json_post(request)
+    url = _stripe_call(billing.create_checkout, get_settings(), user)
+    return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/membership/portal")
+def membership_portal(request: Request, user: dict = Depends(billing_user)):
+    """Open the Stripe-hosted Customer Portal (cancel, change card, invoices)."""
+    _billing_ready()
+    _json_post(request)
+    url = _stripe_call(billing.create_portal, get_settings(), user)
+    return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/rewrite")
