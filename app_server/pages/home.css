@@ -486,6 +486,10 @@ html:has(.lp) { scroll-behavior: smooth; }
 .tos-list { margin: 0 0 1rem; padding-left: 1.3rem; }
 .tos-alpha { margin: 0 0 1rem; padding-left: 1rem; list-style: none; }
 .tos-list li, .tos-alpha li { margin: 0.25rem 0; }
+.tos-summary { margin: 2rem 0 0; padding: 1.4rem 1.6rem; background: var(--lp-soft); border: 1px solid var(--lp-good-line); border-radius: 14px; }
+.tos-summary h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+.tos-summary p { margin: 0; line-height: 1.7; }
+.tos-summary a { color: var(--lp-brand-text); }
 .tos-end { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--lp-line); color: var(--lp-body); }
 .lp-footer .lp-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 
