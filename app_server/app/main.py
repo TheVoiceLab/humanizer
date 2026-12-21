@@ -82,6 +82,11 @@ def privacy_page():
     return FileResponse(PAGES / "privacy.html")
 
 
+@app.get("/ethics", include_in_schema=False)
+def ethics_page():
+    return FileResponse(PAGES / "ethics.html")
+
+
 @app.get("/app.html", include_in_schema=False)
 def app_page(_: dict = Depends(require_user)):
     return FileResponse(PAGES / "app.html")

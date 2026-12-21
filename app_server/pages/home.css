@@ -486,6 +486,62 @@ html:has(.lp) { scroll-behavior: smooth; }
 .tos-list { margin: 0 0 1rem; padding-left: 1.3rem; }
 .tos-alpha { margin: 0 0 1rem; padding-left: 1rem; list-style: none; }
 .tos-list li, .tos-alpha li { margin: 0.25rem 0; }
+/* Ethics page */
+.eth-hero h1 { max-width: 16ch; }
+.eth-scale { margin: 3rem auto 0; max-width: 40rem; }
+.eth-scale svg { display: block; width: 100%; height: auto; overflow: visible; }
+.eth-frame { fill: none; stroke: var(--lp-ink); stroke-width: 8; stroke-linecap: round; }
+.eth-frame-fill { fill: var(--lp-ink); }
+.eth-hook { fill: var(--lp-bg); stroke: var(--lp-ink); stroke-width: 4; }
+.eth-shadow { fill: var(--lp-ink); opacity: 0.08; }
+.eth-string { fill: none; stroke: var(--lp-body); stroke-width: 2; }
+.eth-pan { fill: var(--lp-card); stroke: var(--lp-ink); stroke-width: 4; stroke-linejoin: round; }
+.eth-ai rect { fill: var(--lp-card); stroke: var(--lp-body); stroke-width: 3; }
+.eth-ai .eth-ai-core { fill: var(--lp-before-bg); }
+.eth-ai path { fill: none; stroke: var(--lp-body); stroke-width: 3; stroke-linecap: round; }
+.eth-ai .eth-spark { fill: var(--lp-body); stroke: none; }
+.eth-book-a { fill: var(--lp-brand); }
+.eth-book-b { fill: var(--lp-brand-dark); }
+.eth-book-line { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 2; stroke-linecap: round; }
+.eth-shield path:first-child { fill: var(--lp-card); stroke: var(--lp-brand); stroke-width: 3.5; stroke-linejoin: round; }
+.eth-shield .eth-check { fill: none; stroke: var(--lp-good); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+/* The beam rocks gently around its pivot; the pans counter-rotate so they hang level. */
+.eth-beam { transform-box: view-box; transform-origin: 300px 66px; animation: eth-rock 7s ease-in-out infinite alternate; }
+.eth-pan-left { transform-box: view-box; transform-origin: 120px 70px; animation: eth-level 7s ease-in-out infinite alternate; }
+.eth-pan-right { transform-box: view-box; transform-origin: 480px 70px; animation: eth-level 7s ease-in-out infinite alternate; }
+@keyframes eth-rock { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes eth-level { from { transform: rotate(3deg); } to { transform: rotate(-3deg); } }
+.eth-scale-labels { margin-top: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.eth-scale-labels span { display: grid; gap: 0.2rem; color: var(--lp-body); font-size: 0.95rem; }
+.eth-scale-labels strong { color: var(--lp-ink); font-size: 1.05rem; }
+.eth-values { grid-template-columns: repeat(2, 1fr); }
+.lp-feature a, .lp-lede a { color: var(--lp-brand-text); }
+.eth-steps { margin: 2.5rem 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; }
+.eth-steps li { counter-increment: step; position: relative; padding: 1.6rem 1.6rem 1.6rem 4.4rem; background: var(--lp-card); border: 1px solid var(--lp-line); border-radius: 18px; }
+.eth-steps li::before { content: counter(step); position: absolute; left: 1.4rem; top: 1.5rem; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: 50%; background: var(--lp-soft); color: var(--lp-brand-text); font-weight: 800; }
+.eth-steps h3 { margin: 0 0 0.4rem; font-size: 1.08rem; }
+.eth-steps p { margin: 0; color: var(--lp-body); }
+.eth-rules { margin-top: 2.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.eth-rule { padding: 1.8rem 2rem; border-radius: 18px; border: 1px solid var(--lp-line); background: var(--lp-card); }
+.eth-rule h3 { margin: 0 0 1rem; display: flex; align-items: center; gap: 0.6rem; font-size: 1.2rem; }
+.eth-rule h3 span { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; font-size: 0.95rem; }
+.eth-rule.good { border-color: var(--lp-after-bg); }
+.eth-rule.good h3 span { background: var(--lp-after-bg); color: var(--lp-after-ink); }
+.eth-rule.bad { border-color: var(--lp-good-line); }
+.eth-rule.bad h3 span { background: var(--lp-soft); color: var(--lp-brand-text); }
+.eth-rule ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.55rem; color: var(--lp-body); }
+@media (max-width: 860px) {
+  .eth-steps { grid-template-columns: 1fr 1fr; }
+  .eth-rules { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .eth-steps, .eth-values { grid-template-columns: 1fr; }
+  .eth-scale-labels { grid-template-columns: 1fr; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eth-beam, .eth-pan-left, .eth-pan-right { animation: none; }
+}
+
 .tos-summary { margin: 2rem 0 0; padding: 1.4rem 1.6rem; background: var(--lp-soft); border: 1px solid var(--lp-good-line); border-radius: 14px; }
 .tos-summary h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .tos-summary p { margin: 0; line-height: 1.7; }
