@@ -33,6 +33,14 @@
   --lp-result-ink: #450a0a;
   --lp-shadow: rgba(69, 10, 10, 0.25);
   --lp-hover: #f1f5f9;
+  --lp-blob-1: #fca5a5;
+  --lp-blob-2: #fecaca;
+  --lp-blob-3: #f87171;
+  --lp-blob-opacity: 0.5;
+  --lp-star: #ffffff;
+  --lp-stars-opacity: 0;
+  --lp-glass: rgba(255, 255, 255, 0.72);
+  --lp-glass2: rgba(255, 250, 250, 0.72);
   background: var(--lp-bg);
   color: var(--lp-ink);
 }
@@ -68,6 +76,14 @@
   --lp-result-ink: #fee2e2;
   --lp-shadow: rgba(0, 0, 0, 0.6);
   --lp-hover: #1f1f23;
+  --lp-blob-1: #b91c1c;
+  --lp-blob-2: #7f1d1d;
+  --lp-blob-3: #ef4444;
+  --lp-blob-opacity: 0.5;
+  --lp-star: #ffffff;
+  --lp-stars-opacity: 0.7;
+  --lp-glass: rgba(22, 22, 24, 0.62);
+  --lp-glass2: rgba(32, 18, 20, 0.55);
 }
 /* Same dark colours when scripts are blocked and the browser prefers dark. */
 @media (prefers-color-scheme: dark) {
@@ -103,6 +119,14 @@
     --lp-result-ink: #fee2e2;
     --lp-shadow: rgba(0, 0, 0, 0.6);
     --lp-hover: #1f1f23;
+  --lp-blob-1: #b91c1c;
+  --lp-blob-2: #7f1d1d;
+  --lp-blob-3: #ef4444;
+  --lp-blob-opacity: 0.5;
+  --lp-star: #ffffff;
+  --lp-stars-opacity: 0.7;
+  --lp-glass: rgba(22, 22, 24, 0.62);
+  --lp-glass2: rgba(32, 18, 20, 0.55);
   }
 }
 html:has(.lp) { scroll-behavior: smooth; }
@@ -194,19 +218,72 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-hero {
   position: relative;
   overflow: hidden;
-  padding: 5.5rem 0 4.5rem;
+  isolation: isolate;
+  padding: 6.5rem 0 5rem;
   text-align: center;
-  background: radial-gradient(60rem 28rem at 50% -8rem, var(--lp-glow) 0%, transparent 70%), var(--lp-bg);
+  background: var(--lp-bg);
 }
-.lp-pill {
-  display: inline-block;
-  margin-bottom: 1.5rem;
-  padding: 0.35rem 0.9rem;
-  border-radius: 999px;
-  background: var(--lp-soft);
-  color: var(--lp-soft-ink);
-  font-size: 0.9rem;
-  font-weight: 600;
+.lp-hero > .lp-wrap { position: relative; z-index: 1; }
+
+/* Ambient hero background: blurred red glows that drift slowly, plus faint twinkling stars in dark mode. */
+.lp-ambient { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.lp-ambient::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 35%;
+  background: linear-gradient(to bottom, transparent, var(--lp-bg));
+}
+.lp-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: var(--lp-blob-opacity);
+  will-change: transform;
+  animation: lp-drift 22s ease-in-out infinite alternate;
+}
+.lp-blob.b1 { width: 36rem; height: 36rem; left: -10rem; top: -12rem; background: var(--lp-blob-1); }
+.lp-blob.b2 { width: 30rem; height: 30rem; right: -8rem; top: 0; background: var(--lp-blob-2); animation-duration: 27s; animation-delay: -7s; }
+.lp-blob.b3 { width: 44rem; height: 24rem; left: 50%; bottom: -8rem; margin-left: -22rem; background: var(--lp-blob-1); animation-duration: 31s; animation-delay: -13s; }
+.lp-blob.b4 { width: 20rem; height: 20rem; left: 28%; top: 22%; background: var(--lp-blob-3); opacity: calc(var(--lp-blob-opacity) * 0.6); animation-duration: 19s; animation-delay: -4s; }
+@keyframes lp-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(5rem, 2.5rem, 0) scale(1.15); }
+  100% { transform: translate3d(-4rem, 3.5rem, 0) scale(0.92); }
+}
+.lp-stars {
+  position: absolute;
+  inset: 0;
+  opacity: var(--lp-stars-opacity);
+  background-image:
+    radial-gradient(circle at 8% 18%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 19% 64%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 27% 9%, var(--lp-star) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 36% 82%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 47% 30%, var(--lp-star) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 61% 12%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 72% 58%, var(--lp-star) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 84% 24%, var(--lp-star) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 91% 71%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 55% 90%, var(--lp-star) 0 0.8px, transparent 1.4px);
+  animation: lp-twinkle 5s ease-in-out infinite alternate;
+}
+.lp-stars.s2 {
+  background-image:
+    radial-gradient(circle at 4% 45%, var(--lp-star) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 14% 88%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 31% 40%, var(--lp-star) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 42% 6%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 66% 38%, var(--lp-star) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 78% 86%, var(--lp-star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 88% 8%, var(--lp-star) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 96% 48%, var(--lp-star) 0 0.8px, transparent 1.4px);
+  animation-duration: 7s;
+  animation-delay: -3s;
+}
+@keyframes lp-twinkle {
+  from { opacity: calc(var(--lp-stars-opacity) * 0.35); }
+  to { opacity: var(--lp-stars-opacity); }
 }
 .lp-hero h1 {
   margin: 0 auto;
@@ -231,14 +308,16 @@ html:has(.lp) { scroll-behavior: smooth; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   text-align: left;
-  background: var(--lp-card);
+  background: var(--lp-glass);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--lp-line);
   border-radius: 20px;
   box-shadow: 0 40px 70px -40px var(--lp-shadow);
   overflow: hidden;
 }
 .lp-pane { padding: 1.6rem 1.8rem 1.8rem; }
-.lp-pane + .lp-pane { border-left: 1px solid var(--lp-line); background: var(--lp-pane2); }
+.lp-pane + .lp-pane { border-left: 1px solid var(--lp-line); background: var(--lp-glass2); }
 .lp-label {
   display: inline-block;
   margin-bottom: 0.9rem;
@@ -394,5 +473,6 @@ html:has(.lp) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   html:has(.lp) { scroll-behavior: auto; }
   .lp-btn, .lp-feature, .lp-theme { transition: none; }
+  .lp-blob, .lp-stars { animation: none; }
   .lp-theme:hover { transform: none; }
 }
