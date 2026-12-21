@@ -5,109 +5,109 @@
   --lp-bg: #ffffff;
   --lp-card: #ffffff;
   --lp-tint: #f8fafc;
-  --lp-pane2: #fbfbff;
+  --lp-pane2: #fffbfb;
   --lp-ink: #0f172a;
   --lp-body: #475569;
   --lp-line: #e2e8f0;
-  --lp-brand: #4f46e5;
-  --lp-brand-dark: #4338ca;
-  --lp-brand-text: #4f46e5;
-  --lp-soft: #f5f3ff;
-  --lp-soft-ink: #4338ca;
+  --lp-brand: #d61f1f;
+  --lp-brand-dark: #b31717;
+  --lp-brand-text: #c81e1e;
+  --lp-soft: #fef2f2;
+  --lp-soft-ink: #b31717;
   --lp-head: rgba(255, 255, 255, 0.88);
-  --lp-glow: #e0e7ff;
-  --lp-underline: #818cf8;
+  --lp-glow: #fee2e2;
+  --lp-underline: #f87171;
   --lp-good: #059669;
-  --lp-bad: #dc2626;
-  --lp-bad-bg: #fffafa;
-  --lp-bad-line: #fecaca;
-  --lp-good-bg: #fafaff;
-  --lp-good-line: #c7d2fe;
+  --lp-bad: #64748b;
+  --lp-bad-bg: #f8fafc;
+  --lp-bad-line: #e2e8f0;
+  --lp-good-bg: #fffafa;
+  --lp-good-line: #fecaca;
   --lp-before-bg: #f1f5f9;
   --lp-before-ink: #475569;
   --lp-after-bg: #dcfce7;
   --lp-after-ink: #166534;
   --lp-pane-text: #1e293b;
   --lp-note: #64748b;
-  --lp-result-line: #ddd6fe;
-  --lp-result-ink: #1e1b4b;
-  --lp-shadow: rgba(30, 27, 75, 0.35);
+  --lp-result-line: #fecaca;
+  --lp-result-ink: #450a0a;
+  --lp-shadow: rgba(69, 10, 10, 0.25);
   --lp-hover: #f1f5f9;
   background: var(--lp-bg);
   color: var(--lp-ink);
 }
 :root[data-theme="dark"] .lp {
-  --lp-bg: #0b1020;
-  --lp-card: #121a2e;
-  --lp-tint: #0e1527;
-  --lp-pane2: #0f1729;
-  --lp-ink: #f1f5f9;
-  --lp-body: #a3b1c6;
-  --lp-line: #26324a;
-  --lp-brand: #6366f1;
-  --lp-brand-dark: #4f46e5;
-  --lp-brand-text: #a5b4fc;
-  --lp-soft: #1c1f4a;
-  --lp-soft-ink: #c7d2fe;
-  --lp-head: rgba(11, 16, 32, 0.85);
-  --lp-glow: #1e2257;
-  --lp-underline: #6366f1;
+  --lp-bg: #0c0c0d;
+  --lp-card: #161618;
+  --lp-tint: #111113;
+  --lp-pane2: #131315;
+  --lp-ink: #f4f4f5;
+  --lp-body: #a1a1aa;
+  --lp-line: #2a2a2e;
+  --lp-brand: #ef4444;
+  --lp-brand-dark: #dc2626;
+  --lp-brand-text: #fca5a5;
+  --lp-soft: #2a1215;
+  --lp-soft-ink: #fecaca;
+  --lp-head: rgba(12, 12, 13, 0.85);
+  --lp-glow: #3b1114;
+  --lp-underline: #ef4444;
   --lp-good: #34d399;
-  --lp-bad: #f87171;
-  --lp-bad-bg: #1d1318;
-  --lp-bad-line: #5b2330;
-  --lp-good-bg: #131838;
-  --lp-good-line: #3b3f8f;
-  --lp-before-bg: #1b2438;
-  --lp-before-ink: #cbd5e1;
+  --lp-bad: #a1a1aa;
+  --lp-bad-bg: #131315;
+  --lp-bad-line: #2a2a2e;
+  --lp-good-bg: #1f1012;
+  --lp-good-line: #7f1d1d;
+  --lp-before-bg: #1f1f23;
+  --lp-before-ink: #d4d4d8;
   --lp-after-bg: #0f3a28;
   --lp-after-ink: #86efac;
-  --lp-pane-text: #e2e8f0;
-  --lp-note: #8a9ab3;
-  --lp-result-line: #3b2f7a;
-  --lp-result-ink: #e0e7ff;
+  --lp-pane-text: #e4e4e7;
+  --lp-note: #8b8b94;
+  --lp-result-line: #7f1d1d;
+  --lp-result-ink: #fee2e2;
   --lp-shadow: rgba(0, 0, 0, 0.6);
-  --lp-hover: #1b2640;
+  --lp-hover: #1f1f23;
 }
 /* Same dark colours when scripts are blocked and the browser prefers dark. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .lp {
-    --lp-bg: #0b1020;
-    --lp-card: #121a2e;
-    --lp-tint: #0e1527;
-    --lp-pane2: #0f1729;
-    --lp-ink: #f1f5f9;
-    --lp-body: #a3b1c6;
-    --lp-line: #26324a;
-    --lp-brand: #6366f1;
-    --lp-brand-dark: #4f46e5;
-    --lp-brand-text: #a5b4fc;
-    --lp-soft: #1c1f4a;
-    --lp-soft-ink: #c7d2fe;
-    --lp-head: rgba(11, 16, 32, 0.85);
-    --lp-glow: #1e2257;
-    --lp-underline: #6366f1;
+    --lp-bg: #0c0c0d;
+    --lp-card: #161618;
+    --lp-tint: #111113;
+    --lp-pane2: #131315;
+    --lp-ink: #f4f4f5;
+    --lp-body: #a1a1aa;
+    --lp-line: #2a2a2e;
+    --lp-brand: #ef4444;
+    --lp-brand-dark: #dc2626;
+    --lp-brand-text: #fca5a5;
+    --lp-soft: #2a1215;
+    --lp-soft-ink: #fecaca;
+    --lp-head: rgba(12, 12, 13, 0.85);
+    --lp-glow: #3b1114;
+    --lp-underline: #ef4444;
     --lp-good: #34d399;
-    --lp-bad: #f87171;
-    --lp-bad-bg: #1d1318;
-    --lp-bad-line: #5b2330;
-    --lp-good-bg: #131838;
-    --lp-good-line: #3b3f8f;
-    --lp-before-bg: #1b2438;
-    --lp-before-ink: #cbd5e1;
+    --lp-bad: #a1a1aa;
+    --lp-bad-bg: #131315;
+    --lp-bad-line: #2a2a2e;
+    --lp-good-bg: #1f1012;
+    --lp-good-line: #7f1d1d;
+    --lp-before-bg: #1f1f23;
+    --lp-before-ink: #d4d4d8;
     --lp-after-bg: #0f3a28;
     --lp-after-ink: #86efac;
-    --lp-pane-text: #e2e8f0;
-    --lp-note: #8a9ab3;
-    --lp-result-line: #3b2f7a;
-    --lp-result-ink: #e0e7ff;
+    --lp-pane-text: #e4e4e7;
+    --lp-note: #8b8b94;
+    --lp-result-line: #7f1d1d;
+    --lp-result-ink: #fee2e2;
     --lp-shadow: rgba(0, 0, 0, 0.6);
-    --lp-hover: #1b2640;
+    --lp-hover: #1f1f23;
   }
 }
 html:has(.lp) { scroll-behavior: smooth; }
 .lp a { color: inherit; }
-.lp :focus-visible { outline: 3px solid #a5b4fc; outline-offset: 3px; border-radius: 8px; }
+.lp :focus-visible { outline: 3px solid #fca5a5; outline-offset: 3px; border-radius: 8px; }
 
 .lp-wrap { width: min(72rem, 100% - 3rem); margin-inline: auto; }
 
@@ -129,14 +129,14 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-btn-primary {
   background: var(--lp-brand);
   color: #fff !important;
-  box-shadow: 0 10px 24px -10px rgba(79, 70, 229, 0.7);
+  box-shadow: 0 10px 24px -10px rgba(214, 31, 31, 0.55);
 }
 .lp-btn-primary:hover { background: var(--lp-brand-dark); transform: translateY(-1px); }
 .lp-btn-ghost { background: var(--lp-card); color: var(--lp-ink); border-color: var(--lp-line); }
 .lp-btn-ghost:hover { border-color: var(--lp-body); background: var(--lp-hover); }
 .lp-btn-sm { padding: 0.55rem 1.1rem; font-size: 0.95rem; }
-.lp-btn-light { background: #fff; color: #3730a3 !important; }
-.lp-btn-light:hover { background: #eef2ff; transform: translateY(-1px); }
+.lp-btn-light { background: #fff; color: #b31717 !important; }
+.lp-btn-light:hover { background: #fef2f2; transform: translateY(-1px); }
 
 /* Light / dark switch: a round button next to the main call to action */
 .lp-actions { display: flex; align-items: center; gap: 0.7rem; }
@@ -174,8 +174,18 @@ html:has(.lp) { scroll-behavior: smooth; }
   border-bottom: 1px solid var(--lp-line);
 }
 .lp-header .lp-wrap { display: flex; align-items: center; justify-content: space-between; height: 4.2rem; }
-.lp-logo { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
-.lp-logo span { color: var(--lp-brand-text); }
+/* Logo: the pen nib is logo.svg used as a mask, so it is filled with the same red as the buttons. */
+.lp-logo { display: inline-flex; align-items: center; gap: 0.55rem; font-size: 1.2rem; font-weight: 800; line-height: 1; text-decoration: none; }
+.lp-logo-img {
+  flex: none;
+  width: 1.05em;
+  height: 1.8em;
+  background: var(--lp-brand);
+  -webkit-mask: url(/logo.svg) center / contain no-repeat;
+  mask: url(/logo.svg) center / contain no-repeat;
+}
+.lp-wordmark { text-transform: uppercase; letter-spacing: 0.06em; }
+.lp-logo .accent { color: var(--lp-brand); }
 .lp-links { display: flex; gap: 2rem; }
 .lp-links a { color: var(--lp-body); text-decoration: none; font-weight: 500; }
 .lp-links a:hover { color: var(--lp-ink); }
@@ -295,7 +305,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-card p { margin: 0 0 1rem; color: var(--lp-body); }
 .lp-card p:last-child { margin-bottom: 0; }
 .lp-card.bad { border-color: var(--lp-bad-line); background: var(--lp-bad-bg); }
-.lp-card.good { border-color: var(--lp-good-line); background: var(--lp-good-bg); box-shadow: 0 24px 50px -36px rgba(79, 70, 229, 0.5); }
+.lp-card.good { border-color: var(--lp-good-line); background: var(--lp-good-bg); box-shadow: 0 24px 50px -36px rgba(214, 31, 31, 0.35); }
 .lp-tag { display: inline-block; margin-bottom: 0.8rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .bad .lp-tag { color: var(--lp-bad); }
 .good .lp-tag { color: var(--lp-brand-text); }
@@ -349,8 +359,8 @@ html:has(.lp) { scroll-behavior: smooth; }
   color: #fff;
   border-radius: 28px;
   background:
-    radial-gradient(40rem 18rem at 85% -20%, rgba(165, 180, 252, 0.45), rgba(165, 180, 252, 0) 70%),
-    linear-gradient(135deg, #3730a3, #4f46e5 60%, #6366f1);
+    radial-gradient(40rem 18rem at 85% -20%, rgba(252, 165, 165, 0.45), rgba(252, 165, 165, 0) 70%),
+    linear-gradient(135deg, #991b1b, #d61f1f 60%, #ef4444);
 }
 .lp-final h2 {
   margin: 0 auto;
@@ -361,7 +371,7 @@ html:has(.lp) { scroll-behavior: smooth; }
   letter-spacing: -0.03em;
   font-weight: 800;
 }
-.lp-final p { margin: 1.1rem auto 2rem; max-width: 42rem; font-size: 1.15rem; color: #e0e7ff; }
+.lp-final p { margin: 1.1rem auto 2rem; max-width: 42rem; font-size: 1.15rem; color: #fee2e2; }
 
 /* Footer */
 .lp-footer { border-top: 1px solid var(--lp-line); padding: 2.2rem 0; color: var(--lp-body); font-size: 0.95rem; }

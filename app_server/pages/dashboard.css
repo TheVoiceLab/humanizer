@@ -63,7 +63,7 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
 .mini-bar span { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width 0.4s ease; }
 .mini-bar.done span { background: #16a34a; }
 .mini-bar.failed span { background: var(--error); }
-.mini-bar.running span { background-image: linear-gradient(90deg, var(--brand), #818cf8, var(--brand)); background-size: 200% 100%; animation: flow 1.2s linear infinite; }
+.mini-bar.running span { background-image: linear-gradient(90deg, var(--brand), #f87171, var(--brand)); background-size: 200% 100%; animation: flow 1.2s linear infinite; }
 .editor-stage { color: var(--muted); text-align: right; white-space: nowrap; }
 .editor-stage.running { color: var(--brand-text); font-weight: 600; }
 .editor-stage.done { color: var(--ok-ink); }
@@ -148,7 +148,7 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
 .stepper li { display: grid; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); }
 .stepper li::before { content: ""; height: 6px; border-radius: 999px; background: var(--line); }
 .stepper li.done::before { background: var(--brand); }
-.stepper li.active::before { background: linear-gradient(90deg, var(--brand) 0 40%, #c7d2fe 40%); background-size: 200% 100%; animation: flow 1.2s linear infinite; }
+.stepper li.active::before { background: linear-gradient(90deg, var(--brand) 0 40%, var(--focus) 40%); background-size: 200% 100%; animation: flow 1.2s linear infinite; }
 .stepper li.active { color: var(--brand-text); font-weight: 600; }
 .stepper li.done { color: var(--ink); }
 @keyframes flow { from { background-position: 100% 0; } to { background-position: 0 0; } }

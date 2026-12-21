@@ -1,9 +1,9 @@
 :root {
   color-scheme: light;
-  --brand: #4f46e5;
-  --brand-dark: #4338ca;
-  --brand-text: #4338ca;
-  --brand-soft: #eef2ff;
+  --brand: #d61f1f;
+  --brand-dark: #b31717;
+  --brand-text: #c01818;
+  --brand-soft: #fef2f2;
   --ink: #111827;
   --muted: #6b7280;
   --line: #e5e7eb;
@@ -20,24 +20,24 @@
   --warn-bg: #fef3c7;
   --warn-ink: #92400e;
   --mark: #fde68a;
-  --focus: #c7d2fe;
+  --focus: #fecaca;
   --backdrop: rgba(17, 24, 39, 0.45);
   --radius: 14px;
 }
 /* Dark theme: follows the browser unless the visitor picked one (theme.js sets data-theme). */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --brand: #6366f1;
-  --brand-dark: #4f46e5;
-  --brand-text: #a5b4fc;
-  --brand-soft: #1e1b4b;
-  --ink: #e5e7eb;
-  --muted: #94a3b8;
-  --line: #27324a;
-  --bg: #0b1020;
-  --card: #121a2e;
-  --surface: #0f1729;
-  --hover: #1b2640;
+  --brand: #ef4444;
+  --brand-dark: #dc2626;
+  --brand-text: #fca5a5;
+  --brand-soft: #2a1215;
+  --ink: #e4e4e7;
+  --muted: #a1a1aa;
+  --line: #2a2a2e;
+  --bg: #0c0c0d;
+  --card: #161618;
+  --surface: #111113;
+  --hover: #1f1f23;
   --error-bg: #3b1219;
   --error: #f87171;
   --error-line: #7f1d1d;
@@ -47,24 +47,24 @@
   --warn-bg: #3b2f0b;
   --warn-ink: #fcd34d;
   --mark: #854d0e;
-  --focus: #4338ca;
+  --focus: #991b1b;
   --backdrop: rgba(0, 0, 0, 0.65);
 }
 /* Same colours before theme.js runs, or when scripts are blocked. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --brand: #6366f1;
-    --brand-dark: #4f46e5;
-    --brand-text: #a5b4fc;
-    --brand-soft: #1e1b4b;
-    --ink: #e5e7eb;
-    --muted: #94a3b8;
-    --line: #27324a;
-    --bg: #0b1020;
-    --card: #121a2e;
-    --surface: #0f1729;
-    --hover: #1b2640;
+    --brand: #ef4444;
+    --brand-dark: #dc2626;
+    --brand-text: #fca5a5;
+    --brand-soft: #2a1215;
+    --ink: #e4e4e7;
+    --muted: #a1a1aa;
+    --line: #2a2a2e;
+    --bg: #0c0c0d;
+    --card: #161618;
+    --surface: #111113;
+    --hover: #1f1f23;
     --error-bg: #3b1219;
     --error: #f87171;
     --error-line: #7f1d1d;
@@ -74,7 +74,7 @@
     --warn-bg: #3b2f0b;
     --warn-ink: #fcd34d;
     --mark: #854d0e;
-    --focus: #4338ca;
+    --focus: #991b1b;
     --backdrop: rgba(0, 0, 0, 0.65);
   }
 }
@@ -107,8 +107,18 @@ button, select, textarea { font: inherit; }
   box-shadow: 0 20px 40px -24px rgba(17, 24, 39, 0.25);
   text-align: center;
 }
-.logo { margin: 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
-.logo span { color: var(--brand); }
+/* Logo: the pen nib is logo.svg used as a mask, so it is filled with the same red as the buttons. */
+.logo { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.7rem; font-weight: 800; line-height: 1; }
+.logo-img {
+  flex: none;
+  width: 1.05em;
+  height: 1.8em;
+  background: var(--brand);
+  -webkit-mask: url(/logo.svg) center / contain no-repeat;
+  mask: url(/logo.svg) center / contain no-repeat;
+}
+.wordmark { text-transform: uppercase; letter-spacing: 0.06em; }
+.logo .accent { color: var(--brand); }
 .headline { margin: 0; font-size: 1.2rem; font-weight: 600; }
 .tagline { margin: -0.6rem 0 0; color: var(--muted); }
 .providers { display: grid; gap: 0.7rem; margin-top: 0.5rem; }
@@ -153,7 +163,7 @@ button, select, textarea { font: inherit; }
   background: var(--card);
   border-bottom: 1px solid var(--line);
 }
-.topbar .logo { font-size: 1.3rem; }
+.topbar .logo { font-size: 1.1rem; }
 .user { display: flex; align-items: center; gap: 1rem; color: var(--muted); font-size: 0.95rem; }
 
 .workspace {
