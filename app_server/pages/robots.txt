@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /app.html
+Disallow: /dashboard.html
+Disallow: /login
+Disallow: /auth/
+Disallow: /api/
+Disallow: /logout
+
+Sitemap: https://www.essay.doctor/sitemap.xml
