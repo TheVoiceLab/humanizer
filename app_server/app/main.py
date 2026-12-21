@@ -72,6 +72,11 @@ def login_page():
     return FileResponse(PAGES / "login.html")
 
 
+@app.get("/terms", include_in_schema=False)
+def terms_page():
+    return FileResponse(PAGES / "terms.html")
+
+
 @app.get("/app.html", include_in_schema=False)
 def app_page(_: dict = Depends(require_user)):
     return FileResponse(PAGES / "app.html")

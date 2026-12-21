@@ -458,6 +458,35 @@ html:has(.lp) { scroll-behavior: smooth; }
 
 /* Footer */
 .lp-footer { border-top: 1px solid var(--lp-line); padding: 2.2rem 0; color: var(--lp-body); font-size: 0.95rem; }
+.lp-foot-links { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.4rem; }
+.lp-foot-links a { color: var(--lp-body); text-decoration: none; }
+.lp-foot-links a:hover { color: var(--lp-ink); text-decoration: underline; }
+
+/* Terms of Service page */
+.tos { padding: 4rem 0 5rem; }
+.tos-wrap { width: min(50rem, 100% - 3rem); margin-inline: auto; }
+.tos h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1.1; letter-spacing: -0.03em; font-weight: 800; }
+.tos-sub { margin: 1rem 0 0; color: var(--lp-body); font-size: 1.05rem; }
+.tos-meta { margin: 2rem 0 0; padding: 1.2rem 1.4rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.8rem 1.5rem; background: var(--lp-tint); border: 1px solid var(--lp-line); border-radius: 14px; }
+.tos-meta dt { color: var(--lp-body); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.tos-meta dd { margin: 0.15rem 0 0; font-weight: 600; }
+.tos-toc { margin: 2rem 0 0; padding: 1.4rem 1.6rem; border: 1px solid var(--lp-line); border-radius: 14px; }
+.tos-toc h2 { margin: 0 0 0.8rem; font-size: 1.05rem; }
+.tos-toc ol { margin: 0; padding: 0; list-style: none; columns: 2 18rem; column-gap: 2rem; }
+.tos-toc li { break-inside: avoid; padding: 0.2rem 0; font-size: 0.92rem; }
+.tos-toc a { color: var(--lp-body); text-decoration: none; }
+.tos-toc a:hover { color: var(--lp-brand-text); text-decoration: underline; }
+.tos-article { padding-top: 2.6rem; scroll-margin-top: 5rem; }
+.tos-article h2 { margin: 0 0 1rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--lp-line); font-size: 1.3rem; line-height: 1.3; letter-spacing: -0.01em; }
+.tos-article h3 { margin: 1.6rem 0 0.6rem; font-size: 1.02rem; }
+.tos-article p, .tos-article li { color: var(--lp-body); line-height: 1.7; }
+.tos-article p { margin: 0 0 0.8rem; }
+.tos-article .tos-caps { color: var(--lp-ink); font-weight: 600; font-size: 0.95rem; }
+.tos-article a, .tos-meta a, .tos-end a { color: var(--lp-brand-text); }
+.tos-list { margin: 0 0 1rem; padding-left: 1.3rem; }
+.tos-alpha { margin: 0 0 1rem; padding-left: 1rem; list-style: none; }
+.tos-list li, .tos-alpha li { margin: 0.25rem 0; }
+.tos-end { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--lp-line); color: var(--lp-body); }
 .lp-footer .lp-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 
 /* Small screens */
