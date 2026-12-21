@@ -166,6 +166,11 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-btn-light { background: #fff; color: #b31717 !important; }
 .lp-btn-light:hover { background: #fef2f2; transform: translateY(-1px); }
 
+/* Arrow on the "Try for free" buttons: slides right, then nudges, while hovered. */
+.lp-arrow { flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
+.lp-btn:hover .lp-arrow, .lp-btn:focus-visible .lp-arrow { transform: translateX(3px); animation: lp-nudge 0.9s ease-in-out 0.2s infinite; }
+@keyframes lp-nudge { 0%, 100% { transform: translateX(3px); } 50% { transform: translateX(6px); } }
+
 /* Light / dark switch: a round button next to the main call to action */
 .lp-actions { display: flex; align-items: center; gap: 0.7rem; }
 .lp-theme {
@@ -582,5 +587,6 @@ html:has(.lp) { scroll-behavior: smooth; }
   html:has(.lp) { scroll-behavior: auto; }
   .lp-btn, .lp-feature, .lp-theme { transition: none; }
   .lp-blob, .lp-stars { animation: none; }
+  .lp-btn:hover .lp-arrow, .lp-btn:focus-visible .lp-arrow { animation: none; }
   .lp-theme:hover { transform: none; }
 }
