@@ -8,6 +8,8 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, billing, jobs, users
@@ -27,6 +29,40 @@ app.add_middleware(
     max_age=8 * 3600,
     session_cookie="essay_doctor_session",
 )
+
+
+# Every script, style sheet and image comes from this site, so the policy allows only 'self'.
+# style-src-attr allows inline style="" attributes, which dashboard.js writes into its markup.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; "
+        "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; "
+        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if settings.cookie_secure:  # only when the site is served over HTTPS
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    """Browsers that ask for a page get the branded 404 page; APIs and other clients keep the JSON error."""
+    wants_html = "text/html" in request.headers.get("accept", "")
+    if exc.status_code == 404 and wants_html and not request.url.path.startswith("/api/"):
+        return FileResponse(PAGES / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
+    return await http_exception_handler(request, exc)
 
 
 @app.middleware("http")
@@ -159,7 +195,7 @@ def callback(request: Request, provider: str):
     return RedirectResponse(saved["next"])
 
 
-@app.get("/logout")
+@app.post("/logout")  # POST only, so another site can't sign a visitor out with a link or image
 def logout(request: Request):
     request.session.clear()
     response = RedirectResponse("/", status_code=303)

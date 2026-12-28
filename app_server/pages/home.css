@@ -211,19 +211,28 @@ html:has(.lp) { scroll-behavior: smooth; }
 
 /* Header */
 .lp { --lp-head-h: 4.2rem; }
-/* The bar floats over the top of the page with no background. home.js adds .is-scrolled once the
-   page moves, which fades in the frosted background and the bottom line. The negative margin lets
-   the hero sit underneath it, so the hero padding below adds the bar height back. */
 .lp-header {
   position: sticky;
   top: 0;
   z-index: 10;
+  background: var(--lp-head);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--lp-line);
+}
+/* Home page only (class lp-header-float): the bar floats over the top of the page with no
+   background. home.js adds .is-scrolled once the page moves, which fades in the frosted background
+   and the bottom line. The negative margin lets the hero sit underneath it, so the hero padding
+   below adds the bar height back. */
+.lp-header.lp-header-float {
   margin-bottom: calc(var(--lp-head-h) * -1);
   background: transparent;
-  border-bottom: 1px solid transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
   transition: background-color 0.25s, border-color 0.25s, backdrop-filter 0.25s, -webkit-backdrop-filter 0.25s;
 }
-.lp-header.is-scrolled {
+.lp-header.lp-header-float.is-scrolled {
   background: var(--lp-head);
   -webkit-backdrop-filter: saturate(180%) blur(12px);
   backdrop-filter: saturate(180%) blur(12px);
@@ -245,6 +254,24 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-links { display: flex; gap: 2rem; }
 .lp-links a { color: var(--lp-body); text-decoration: none; font-weight: 500; }
 .lp-links a:hover { color: var(--lp-ink); }
+
+/* 404 page */
+.nf { padding: 4.5rem 0 6rem; text-align: center; }
+.nf h1 { margin: 0.4rem 0 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; color: var(--lp-ink); }
+.nf-text { margin: 1rem auto 0; max-width: 32rem; font-size: 1.1rem; color: var(--lp-body); }
+.nf-art { display: block; width: min(20rem, 80%); height: auto; margin: 0 auto 1.6rem; overflow: visible; }
+.nf-art polygon, .nf-art rect, .nf-art path { stroke: var(--lp-ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.nf-wood { fill: #f4c78e; }
+.nf-lead { fill: #374151; }
+.nf-body { fill: var(--lp-brand); }
+.nf-ferrule { fill: #cbd5e1; }
+.nf-eraser { fill: #f9a8b8; }
+.nf-line { fill: none; }
+.nf-bits circle { fill: var(--lp-note); }
+.nf-half { transform-box: fill-box; transform-origin: center; animation: nf-bob 3.2s ease-in-out infinite; }
+.nf-half-b { animation-delay: -1.6s; }
+@keyframes nf-bob { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .nf-half { animation: none; } }
 
 /* Hero */
 .lp-hero {

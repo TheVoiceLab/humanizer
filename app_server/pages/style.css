@@ -165,6 +165,9 @@ button, select, textarea { font: inherit; }
 }
 .topbar .logo { font-size: 1.1rem; }
 .user { display: flex; align-items: center; gap: 1rem; color: var(--muted); font-size: 0.95rem; }
+/* Sign out is a POST form; its button is styled to look like the link it replaced. */
+.signout { margin: 0; }
+.signout button { padding: 0; font: inherit; color: var(--brand); background: none; border: 0; text-decoration: underline; cursor: pointer; }
 
 .workspace {
   max-width: 1200px;
