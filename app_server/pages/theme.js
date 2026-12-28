@@ -28,6 +28,33 @@
     });
   };
 
+  const persist = (theme) => {
+    try {
+      localStorage.setItem(KEY, theme);
+    } catch {
+      /* private mode: the choice lasts until the page closes */
+    }
+  };
+
+  const switchTheme = (next, button) => {
+    chosen = next;
+    persist(next);
+
+    // View Transitions let the new theme wipe outward from the circular toggle.
+    if (!document.startViewTransition || !button || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      apply();
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.style.setProperty("--theme-x", `${x}px`);
+    root.style.setProperty("--theme-y", `${y}px`);
+    root.style.setProperty("--theme-radius", `${radius}px`);
+    document.startViewTransition(() => apply());
+  };
+
   apply();
   media.addEventListener("change", () => {
     if (!chosen && !saved()) apply();
@@ -36,14 +63,7 @@
     apply();
     document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
       button.addEventListener("click", () => {
-        const next = current() === "dark" ? "light" : "dark";
-        chosen = next;
-        try {
-          localStorage.setItem(KEY, next);
-        } catch {
-          /* private mode: the choice lasts until the page closes */
-        }
-        apply();
+        switchTheme(current() === "dark" ? "light" : "dark", button);
       });
     });
   });

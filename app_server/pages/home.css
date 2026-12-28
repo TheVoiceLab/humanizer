@@ -197,6 +197,18 @@ html:has(.lp) { scroll-behavior: smooth; }
   :root:not([data-theme]) .lp-theme .moon { display: none; }
 }
 
+/* Circular wipe when the theme toggle changes the page. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) {
+  z-index: 2;
+  clip-path: circle(0 at var(--theme-x) var(--theme-y));
+  animation: theme-wipe 0.55s ease-out forwards;
+}
+@keyframes theme-wipe {
+  to { clip-path: circle(var(--theme-radius) at var(--theme-x) var(--theme-y)); }
+}
+
 /* Header */
 .lp-header {
   position: sticky;
