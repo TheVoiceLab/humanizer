@@ -4,4 +4,6 @@ pydantic-settings
 itsdangerous
 msal
 stripe
+azure-cosmos
+gunicorn
 tzdata
