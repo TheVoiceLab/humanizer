@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, jobs
+from . import auth, billing, jobs, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -25,6 +25,7 @@ app.add_middleware(
     https_only=settings.cookie_secure,
     same_site="lax",
     max_age=8 * 3600,
+    session_cookie="essay_doctor_session",
 )
 
 
@@ -66,8 +67,10 @@ def api_user(request: Request) -> dict:
 @app.get("/", include_in_schema=False)
 def root(request: Request):
     if current_user(request):
-        return RedirectResponse(HOME)
-    return FileResponse(PAGES / "home.html")
+        return RedirectResponse(HOME, headers={"Cache-Control": "no-store"})
+    response = FileResponse(PAGES / "home.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/login", include_in_schema=False)
@@ -131,13 +134,27 @@ def callback(request: Request, provider: str):
         log.warning("Rejected sign-in from tenant %s", tid)
         return RedirectResponse("/login?error=Your+organization+is+not+allowed.")
 
-    request.session.clear()  # new session on login
-    request.session["user"] = {
+    identity = {
         "provider": provider,
         "id": claims.get("oid") or claims.get("sub"),
         "tenant": tid,
         "name": claims.get("name"),
         "email": claims.get("email") or claims.get("preferred_username"),
+    }
+    try:
+        profile = users.ensure_profile(identity)
+    except Exception:
+        log.exception("Could not create or update the Cosmos user profile")
+        return RedirectResponse("/login?error=Account+storage+is+temporarily+unavailable.")
+
+    request.session.clear()  # new session on login
+    request.session["user"] = {
+        "provider": profile.get("provider"),
+        "id": profile.get("subject") or identity["id"],
+        "tenant": profile.get("tenant"),
+        "name": profile.get("name"),
+        "email": profile.get("email"),
+        "userId": profile.get("userId"),
     }
     return RedirectResponse(saved["next"])
 
@@ -145,7 +162,12 @@ def callback(request: Request, provider: str):
 @app.get("/logout")
 def logout(request: Request):
     request.session.clear()
-    return RedirectResponse("/")
+    response = RedirectResponse("/", status_code=303)
+    # Expire both the current cookie and the previous default cookie name.
+    response.delete_cookie("essay_doctor_session", path="/")
+    response.delete_cookie("session", path="/")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/me")
@@ -155,12 +177,29 @@ def me(user: dict = Depends(api_user)):
 
 @app.get("/api/session")
 def session_status(request: Request):
-    """Is the visitor signed in? Never redirects. Returns only a first name."""
+    """Return fresh profile data for the visitor without redirecting."""
     user = current_user(request)
     if not user:
         return JSONResponse({"signedIn": False}, headers={"Cache-Control": "no-store"})
-    first = (user.get("name") or "").split(" ")[0][:40] or None
-    return JSONResponse({"signedIn": True, "firstName": first}, headers={"Cache-Control": "no-store"})
+    profile = user
+    if user.get("userId"):
+        try:
+            profile = users.get_profile(user)
+        except Exception:
+            log.exception("Could not read the Cosmos user profile")
+    return JSONResponse({"signedIn": True, "email": profile.get("email")}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/credits")
+def credits(user: dict = Depends(api_user)):
+    """Read the current credit balance from Cosmos, not from the browser or stale session."""
+    try:
+        profile = users.get_profile(user)
+    except Exception:
+        log.exception("Could not read the Cosmos credit balance")
+        raise HTTPException(503, "Your credit balance is temporarily unavailable.")
+    return JSONResponse({"balance": int(profile.get("creditBalance", 0))},
+                        headers={"Cache-Control": "no-store"})
 
 
 def _billing_ready() -> None:

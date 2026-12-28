@@ -60,9 +60,9 @@ def redirect_uri(s: Settings, key: str) -> str:
 
 
 def start_flow(s: Settings, key: str) -> dict:
-    # entra: select_account lets someone with several Microsoft accounts pick one.
-    # external: no prompt, so External ID shows its normal sign-in / sign-up page.
-    extra = {"prompt": "select_account"} if key == "entra" else {}
+    # Force a fresh External ID sign-in after local sign-out. Without this, an existing
+    # Microsoft SSO session can silently sign the user back in immediately.
+    extra = {"prompt": "login"} if key == "external" else {"prompt": "select_account"}
     return _client(key).initiate_auth_code_flow(
         scopes=[], redirect_uri=redirect_uri(s, key), **extra
     )

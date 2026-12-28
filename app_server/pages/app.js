@@ -2,8 +2,8 @@
   const $ = (id) => document.getElementById(id);
   const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
   const BATCH = new Set(["reconstructor", "evaluator"]);
-  const TOOLS = ["reconstructor", "stylizer", "descriptioner", "evaluator"];
-  const RESULT_TITLES = { stylizer: "Stylized text", descriptioner: "Description" };
+  const TOOLS = ["reconstructor", "stylizer", "descriptioner", "evaluator", "earn-credit"];
+  const RESULT_TITLES = { stylizer: "Stylized text", descriptioner: "Description", "earn-credit": "Credit-back review" };
   const BATCH_LABELS = { reconstructor: "Reconstructor", evaluator: "Evaluator" };
 
   let current = "reconstructor";
@@ -29,6 +29,46 @@
   const formData = (form) => Object.fromEntries(new FormData(form).entries());
   const fmt = (iso) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
+  // ---- credits and Stripe checkout ----
+  const creditDialog = $("credit-dialog");
+  const creditMsg = $("credit-msg");
+  const creditBalance = $("credit-balance");
+  function showCreditMessage(text, error = false) {
+    if (!creditMsg) return;
+    creditMsg.textContent = text;
+    creditMsg.classList.toggle("error", error);
+    creditMsg.hidden = !text;
+  }
+  async function refreshCredits() {
+    try {
+      const data = await api("/api/credits");
+      if (typeof data.balance === "number") creditBalance.textContent = data.balance.toLocaleString();
+    } catch {
+      if (creditBalance) creditBalance.textContent = "—";
+    }
+  }
+  $("credit-buy")?.addEventListener("click", () => {
+    showCreditMessage("");
+    creditDialog.showModal();
+  });
+  $("credit-dialog-close")?.addEventListener("click", () => creditDialog.close());
+  for (const packageButton of document.querySelectorAll(".credit-package")) {
+    packageButton.addEventListener("click", async () => {
+      const credits = Number(packageButton.dataset.credits);
+      const amountCents = Number(packageButton.dataset.amountCents);
+      packageButton.disabled = true;
+      showCreditMessage("Opening secure checkout…");
+      try {
+        const data = await postJSON("/api/credits/checkout", { credits, amountCents });
+        if (!data.url) throw new Error("Checkout is not available yet.");
+        location.href = data.url;
+      } catch (e) {
+        showCreditMessage(e.message, true);
+        packageButton.disabled = false;
+      }
+    });
+  }
+
   function message(form, text, isError) {
     const box = form.querySelector(".form-msg");
     box.textContent = text;
@@ -48,8 +88,9 @@
     }
     for (const form of document.querySelectorAll(".tool-form")) form.hidden = form.dataset.tool !== tool;
     const batch = BATCH.has(tool);
+    const review = tool === "earn-credit";
     $("side-batch").hidden = !batch;
-    $("side-instant").hidden = batch;
+    $("side-instant").hidden = batch || review;
     if (batch) {
       $("requests-title").textContent = `Your ${BATCH_LABELS[tool]} requests`;
       renderJobs();
@@ -178,6 +219,38 @@
   }
   $("job-dialog-close").addEventListener("click", () => $("job-dialog").close());
 
+  // ---- Earn Credit review submission ----
+  $("earn-credit-submit")?.addEventListener("click", async () => {
+    const screenshot = $("detector-result").files[0];
+    const box = $("earn-credit-msg");
+    const button = $("earn-credit-submit");
+    const show = (text, error = false) => {
+      box.textContent = text;
+      box.classList.toggle("error", error);
+      box.hidden = !text;
+    };
+    if (!screenshot) {
+      show("Upload the AI detector screenshot before submitting.", true);
+      return;
+    }
+    button.disabled = true;
+    show("Submitting your screenshots for review…");
+    const body = new FormData();
+    body.append("screenshot", screenshot);
+    try {
+      const res = await fetch("/api/credits/refund-request", { method: "POST", credentials: "same-origin", body });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { location.href = "/login?next=/app.html"; return; }
+      if (!res.ok) throw new Error(data.detail || "We could not submit the review request.");
+      show("Submitted. We will review the screenshots and refund the credit if the request qualifies.");
+      $("detector-result").value = "";
+    } catch (e) {
+      show(e.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   // ---- forms ----
   function bindCopy(button, source) {
     button.addEventListener("click", async () => {
@@ -230,11 +303,12 @@
   // ---- start ----
   fetch("/api/session")
     .then((r) => r.json())
-    .then((s) => { if (s.signedIn) $("user-name").textContent = s.firstName || ""; })
+    .then((s) => { if (s.signedIn) $("user-email").textContent = s.email || ""; })
     .catch(() => {});
 
   select(location.hash.slice(1));
   refreshStatus();
   refreshJobs();
-  setInterval(() => { if (!document.hidden) { refreshStatus(); refreshJobs(); } }, 30000);
+  refreshCredits();
+  setInterval(() => { if (!document.hidden) { refreshStatus(); refreshJobs(); refreshCredits(); } }, 30000);
 })();

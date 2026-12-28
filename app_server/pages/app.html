@@ -14,7 +14,8 @@
 <header class="topbar">
   <h1 class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></h1>
   <div class="user">
-    <span id="user-name"></span>
+    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">☾</button>
+    <span id="user-email"></span>
     <a href="/logout">Sign out</a>
   </div>
 </header>
@@ -24,6 +25,13 @@
     <div>
       <h2 class="ws-title">Your workspace</h2>
       <p class="hint">Pick a tool. Batch tools take your request now and send the result when it's ready.</p>
+    </div>
+    <div class="credit-actions">
+      <div class="credit-panel" aria-label="Credit balance">
+        <span class="credit-label">Your credit</span>
+        <strong id="credit-balance">Loading…</strong>
+      </div>
+      <button class="button secondary small" id="credit-buy" type="button">Purchase more</button>
     </div>
   </div>
 
@@ -47,6 +55,11 @@
       <span class="tool-badge batch">Batch</span>
       <strong>Evaluator</strong>
       <span>Compares before and after and reports how the craft improved.</span>
+    </button>
+    <button class="tool-card" role="tab" id="tab-earn-credit" aria-controls="panel-earn-credit" data-tool="earn-credit" type="button">
+      <span class="tool-badge instant">Credit back</span>
+      <strong>Earn Credit</strong>
+      <span>Upload a screenshot of our result's performance from any major AI detector. We give the credit back so you can keep using Essay.Doctor for free forever.</span>
     </button>
   </nav>
 
@@ -180,6 +193,27 @@
         <p class="form-msg" role="alert" hidden></p>
         <div class="form-actions"><button class="button" type="submit">Request report</button></div>
       </form>
+
+      <!-- Earn Credit -->
+      <form id="panel-earn-credit" class="tool-form" role="tabpanel" aria-labelledby="tab-earn-credit" data-tool="earn-credit" hidden>
+        <h3>Earn Credit</h3>
+        <p class="hint">Upload a screenshot of our result's performance from any major AI detector. We will give the credit back so you can continue using Essay.Doctor for free forever.</p>
+        <div class="earn-credit">
+          <div class="earn-credit-head">
+            <div>
+              <h4>Credit-back review</h4>
+              <p class="hint">Upload the detector screenshot for our result. After review, we give the credit back so you can continue using Essay.Doctor for free forever.</p>
+            </div>
+            <span class="tool-badge instant">Credit back</span>
+          </div>
+          <label class="field">
+            <span>AI detector screenshot</span>
+            <input class="in" type="file" id="detector-result" accept="image/png,image/jpeg,image/webp">
+          </label>
+          <p class="form-msg" id="earn-credit-msg" role="alert" hidden></p>
+          <div class="form-actions"><button class="button" id="earn-credit-submit" type="button">Submit for review</button></div>
+        </div>
+      </form>
     </section>
 
     <!-- Result of an instant tool -->
@@ -211,6 +245,29 @@
   <p class="hint" id="job-dialog-meta"></p>
   <textarea id="job-dialog-text" readonly></textarea>
   <div class="form-actions"><button class="button secondary" id="job-dialog-copy" type="button">Copy</button></div>
+</dialog>
+
+<dialog id="credit-dialog" class="credit-dialog">
+  <div class="panel-head">
+    <div>
+      <h3>Purchase credits</h3>
+      <p class="hint">Essay.Doctor is free. The payment platform applies its processing adjustment to credit purchases; we do not charge a service fee.</p>
+    </div>
+    <button class="icon-btn" id="credit-dialog-close" type="button" aria-label="Close">&times;</button>
+  </div>
+  <p class="credit-formula">The payment platform deducts <strong>$0.30 + 3%</strong> from each credit purchase for processing. Essay.Doctor is free and does not add a service fee. Credits added = <strong>(payment − $0.30) × 97%</strong>. Credit purchases cannot be refunded, so start small.</p>
+  <div class="credit-packages" role="group" aria-label="Credit packages">
+    <button class="credit-package featured" type="button" data-credits="68" data-amount-cents="100">
+      <strong>$1 starter</strong><span>68 credits</span><em>Start small</em>
+    </button>
+    <button class="credit-package" type="button" data-credits="456" data-amount-cents="500">
+      <strong>$5</strong><span>456 credits</span>
+    </button>
+    <button class="credit-package" type="button" data-credits="941" data-amount-cents="1000">
+      <strong>$10</strong><span>941 credits</span>
+    </button>
+  </div>
+  <p class="form-msg" id="credit-msg" role="alert" hidden></p>
 </dialog>
 
 <script src="/app.js"></script>

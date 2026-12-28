@@ -25,6 +25,7 @@
       button.setAttribute("aria-pressed", String(dark));
       button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
       button.title = dark ? "Switch to light mode" : "Switch to dark mode";
+      button.textContent = dark ? "☀" : "☾";
     });
   };
 

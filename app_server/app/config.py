@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # Ignored unless the Stripe key is a test key (sk_test_/rk_test_). Leave empty in production.
     mock_customer_email: str = ""
 
+    # Cosmos DB user profiles and credit records.
+    cosmos_endpoint: str = ""
+    cosmos_key: str = ""
+    cosmos_database: str = "essay-doctor"
+    cosmos_users_container: str = "users"
+
     # Batch tools (Reconstructor, Evaluator). Requests are always accepted and queued; this flag says
     # whether the batch worker is running right now. Offline means "processed within 24 hours".
     batch_service_online: bool = False
