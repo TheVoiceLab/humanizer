@@ -1,13 +1,16 @@
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 import stripe
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing
+from . import auth, billing, jobs
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -224,6 +227,101 @@ def membership_portal(request: Request, user: dict = Depends(billing_user)):
 @app.post("/api/rewrite")
 def rewrite(_: dict = Depends(api_user)):
     raise HTTPException(501, "Rewriting is not connected yet.")
+
+
+# ---- Workspace tools: Reconstructor and Evaluator (batch queue), Stylizer and Descriptioner (instant) ----
+
+class JobIn(BaseModel):
+    tool: Literal["reconstructor", "evaluator"]
+    title: str = Field("", max_length=jobs.MAX_TITLE_CHARS)
+    text: str = Field("", max_length=jobs.MAX_FIELD_CHARS)      # Reconstructor: the text to rebuild
+    before: str = Field("", max_length=jobs.MAX_FIELD_CHARS)    # Evaluator: the draft before improving
+    after: str = Field("", max_length=jobs.MAX_FIELD_CHARS)     # Evaluator: the draft after improving
+
+
+class StylizeIn(BaseModel):
+    text: str = Field(max_length=20_000)
+    sentenceStyle: Literal["varied", "short", "long", "balanced"] = "varied"
+    vocabularyStyle: Literal["plain", "rich", "academic", "conversational", "literary"] = "rich"
+
+
+class DescribeIn(BaseModel):
+    kind: Literal["scene", "character", "setting", "object"] = "scene"
+    brief: str = Field(max_length=4_000)
+    tone: str = Field("", max_length=200)
+    length: Literal["short", "medium", "long"] = "medium"
+
+
+def _storage_guard(fn, *args):
+    try:
+        return fn(*args)
+    except jobs.StorageError:
+        log.exception("Request queue storage failed")
+        raise HTTPException(503, "The request queue isn't available right now. Please try again later.")
+
+
+@app.get("/api/service-status")
+def service_status(_: dict = Depends(api_user)):
+    """Is the batch service (Reconstructor, Evaluator) running right now? Requests are accepted either way."""
+    s = get_settings()
+    try:
+        counts = jobs.stats(s.job_data_dir)
+    except jobs.StorageError:
+        log.exception("Request queue storage failed")
+        counts = None  # the page then shows a dash instead of numbers
+    nxt = jobs.next_batch(datetime.now(timezone.utc), s.batch_run_time, s.batch_timezone)
+    return JSONResponse({"batchOnline": s.batch_service_online, "promiseHours": jobs.PROMISE_HOURS,
+                         "nextBatch": nxt.isoformat(timespec="seconds"), "stats": counts},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/jobs")
+def list_jobs(tool: str | None = None, user: dict = Depends(api_user)):
+    """The signed-in user's batch requests, newest first."""
+    if tool is not None and tool not in jobs.BATCH_TOOLS:
+        raise HTTPException(400, "Unknown tool")
+    found = _storage_guard(jobs.list_for_user, get_settings().job_data_dir, user["id"], tool)
+    return JSONResponse([jobs.public_view(j) for j in found], headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/jobs", status_code=201)
+def create_job(body: JobIn, request: Request, user: dict = Depends(api_user)):
+    """Queue a batch request. Always accepted; it's processed now if the service is online, else within 24 hours."""
+    _json_post(request)
+    if body.tool == "reconstructor":
+        if not body.text.strip():
+            raise HTTPException(400, "Paste the text you want reconstructed.")
+        payload = {"text": body.text.strip()}
+    else:
+        if not body.before.strip() or not body.after.strip():
+            raise HTTPException(400, "Paste both the draft before and the draft after.")
+        payload = {"before": body.before.strip(), "after": body.after.strip()}
+    s = get_settings()
+    try:
+        job = jobs.create(s.job_data_dir, user["id"], body.tool, body.title, payload, s.batch_service_online)
+    except jobs.QueueFull:
+        raise HTTPException(429, f"You already have {jobs.MAX_OPEN_PER_USER} open requests. "
+                                 "Wait for some to finish before adding more.")
+    except jobs.StorageError:
+        log.exception("Request queue storage failed")
+        raise HTTPException(503, "The request queue isn't available right now. Please try again later.")
+    return JSONResponse(jobs.public_view(job), status_code=201, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/stylize")
+def stylize(body: StylizeIn, request: Request, _: dict = Depends(api_user)):
+    _json_post(request)
+    if not body.text.strip():
+        raise HTTPException(400, "Paste the text you want stylized.")
+    raise HTTPException(501, "Stylizer isn't connected to the writing model yet.")
+
+
+@app.post("/api/describe")
+def describe(body: DescribeIn, request: Request, _: dict = Depends(api_user)):
+    _json_post(request)
+    if not body.brief.strip():
+        raise HTTPException(400, "Tell us what to describe.")
+    raise HTTPException(501, "Descriptioner isn't connected to the writing model yet.")
 
 
 @app.get("/healthz", include_in_schema=False)

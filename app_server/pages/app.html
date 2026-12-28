@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Essay.Doctor</title>
+<title>Workspace | Essay Doctor</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/app.css">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
@@ -18,47 +19,200 @@
   </div>
 </header>
 
-<main class="workspace">
-  <div class="inputs">
-    <section class="panel">
-      <div class="panel-head">
-        <h2><label for="source">Your text</label></h2>
-        <span class="count" id="source-count">0 words</span>
-      </div>
-      <span class="hint">The text to rewrite. All of its content is kept.</span>
-      <textarea id="source" placeholder="Paste the text you want rewritten..."></textarea>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2><label for="sample">Style sample</label></h2>
-        <span class="count" id="sample-count">0 words</span>
-      </div>
-      <span class="hint">Writing whose style the rewrite should match.</span>
-      <textarea id="sample" placeholder="Paste a sample of the style you want..."></textarea>
-    </section>
-  </div>
-
-  <div class="controls">
-    <label for="model">Model</label>
-    <select id="model">
-      <option value="gpt-6-luna">gpt-6-luna</option>
-      <option value="DeepSeek-V4-Pro">DeepSeek-V4-Pro</option>
-    </select>
-    <span class="spacer"></span>
-    <button class="button" id="rewrite">Rewrite</button>
-  </div>
-
-  <p id="status" class="notice" role="status" hidden></p>
-
-  <section class="panel">
-    <div class="panel-head">
-      <h2><label for="result">Rewritten text</label></h2>
-      <button class="button secondary" id="copy" type="button">Copy</button>
+<main class="ws">
+  <div class="ws-head">
+    <div>
+      <h2 class="ws-title">Your workspace</h2>
+      <p class="hint">Pick a tool. Batch tools take your request now and send the result when it's ready.</p>
     </div>
-    <textarea id="result" readonly placeholder="The rewrite appears here."></textarea>
-  </section>
+  </div>
+
+  <nav class="tool-grid" role="tablist" aria-label="Tools">
+    <button class="tool-card" role="tab" id="tab-reconstructor" aria-controls="panel-reconstructor" data-tool="reconstructor" type="button">
+      <span class="tool-badge batch">Batch</span>
+      <strong>Reconstructor</strong>
+      <span>Totally rebuilds writing that is 100% AI-generated. Optional.</span>
+    </button>
+    <button class="tool-card" role="tab" id="tab-stylizer" aria-controls="panel-stylizer" data-tool="stylizer" type="button">
+      <span class="tool-badge instant">Instant</span>
+      <strong>Stylizer</strong>
+      <span>Humanizes further with sentence and vocabulary style.</span>
+    </button>
+    <button class="tool-card" role="tab" id="tab-descriptioner" aria-controls="panel-descriptioner" data-tool="descriptioner" type="button">
+      <span class="tool-badge instant">Instant</span>
+      <strong>Descriptioner</strong>
+      <span>Writes human-style descriptions of scenes, characters and more.</span>
+    </button>
+    <button class="tool-card" role="tab" id="tab-evaluator" aria-controls="panel-evaluator" data-tool="evaluator" type="button">
+      <span class="tool-badge batch">Batch</span>
+      <strong>Evaluator</strong>
+      <span>Compares before and after and reports how the craft improved.</span>
+    </button>
+  </nav>
+
+  <div class="bench">
+    <section class="panel">
+      <!-- Reconstructor -->
+      <form id="panel-reconstructor" class="tool-form" role="tabpanel" aria-labelledby="tab-reconstructor" data-tool="reconstructor" hidden>
+        <h3>Reconstructor</h3>
+        <details class="batch-info" open>
+          <summary>About Reconstructor and queue status</summary>
+          <div class="batch-info-body">
+            <div class="callout">
+              <strong>Optional.</strong> Reconstructor totally rebuilds your writing from the ground up. You only need it when the text is 100% AI-generated with almost no human input. If you wrote or edited parts yourself, try Stylizer instead.
+            </div>
+            <dl class="status-panel" data-status-panel="reconstructor">
+              <div><dt>Engine</dt><dd data-field="engine">Checking...</dd></div>
+              <div><dt>Next batch</dt><dd data-field="next">Checking...</dd></div>
+              <div><dt>Status</dt><dd data-field="counts">Checking...</dd></div>
+            </dl>
+            <p class="notice batch-note" data-batch-note></p>
+          </div>
+        </details>
+        <label class="field">
+          <span>Title <small>(optional, helps you find it later)</small></span>
+          <input class="in" name="title" maxlength="120" autocomplete="off" placeholder="e.g. History essay, draft 2">
+        </label>
+        <label class="field">
+          <span class="field-row"><span>Your text</span><span class="count" data-count-for="r-text">0 words</span></span>
+          <textarea id="r-text" name="text" required placeholder="Paste the draft you want reconstructed..."></textarea>
+        </label>
+        <p class="form-msg" role="alert" hidden></p>
+        <div class="form-actions"><button class="button" type="submit">Add to queue</button></div>
+      </form>
+
+      <!-- Stylizer -->
+      <form id="panel-stylizer" class="tool-form" role="tabpanel" aria-labelledby="tab-stylizer" data-tool="stylizer" hidden>
+        <h3>Stylizer</h3>
+        <p class="hint">Takes text that's already readable and adds the style that makes it feel written by a person.</p>
+        <label class="field">
+          <span class="field-row"><span>Your text</span><span class="count" data-count-for="s-text">0 words</span></span>
+          <textarea id="s-text" name="text" required placeholder="Paste the text you want stylized..."></textarea>
+        </label>
+        <div class="field-pair">
+          <label class="field">
+            <span>Sentence style</span>
+            <select class="in" name="sentenceStyle">
+              <option value="varied">Varied rhythm</option>
+              <option value="short">Short and punchy</option>
+              <option value="long">Long and flowing</option>
+              <option value="balanced">Balanced</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Vocabulary style</span>
+            <select class="in" name="vocabularyStyle">
+              <option value="rich">Rich and precise</option>
+              <option value="plain">Plain and clear</option>
+              <option value="academic">Academic</option>
+              <option value="conversational">Conversational</option>
+              <option value="literary">Literary</option>
+            </select>
+          </label>
+        </div>
+        <p class="form-msg" role="alert" hidden></p>
+        <div class="form-actions"><button class="button" type="submit">Stylize</button></div>
+      </form>
+
+      <!-- Descriptioner -->
+      <form id="panel-descriptioner" class="tool-form" role="tabpanel" aria-labelledby="tab-descriptioner" data-tool="descriptioner" hidden>
+        <h3>Descriptioner</h3>
+        <p class="hint">Describe what you need and get vivid, human-style writing for it.</p>
+        <div class="field-pair">
+          <label class="field">
+            <span>What are you describing?</span>
+            <select class="in" name="kind">
+              <option value="scene">A scene</option>
+              <option value="character">A character</option>
+              <option value="setting">A place or setting</option>
+              <option value="object">An object</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Length</span>
+            <select class="in" name="length">
+              <option value="short">Short (a few sentences)</option>
+              <option value="medium" selected>Medium (a paragraph)</option>
+              <option value="long">Long (several paragraphs)</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-row"><span>Details</span><span class="count" data-count-for="d-brief">0 words</span></span>
+          <textarea id="d-brief" name="brief" required placeholder="e.g. A rainy night outside a hospital emergency room, seen by a tired nurse..."></textarea>
+        </label>
+        <label class="field">
+          <span>Tone <small>(optional)</small></span>
+          <input class="in" name="tone" maxlength="200" autocomplete="off" placeholder="e.g. quiet, tense, hopeful">
+        </label>
+        <p class="form-msg" role="alert" hidden></p>
+        <div class="form-actions"><button class="button" type="submit">Describe</button></div>
+      </form>
+
+      <!-- Evaluator -->
+      <form id="panel-evaluator" class="tool-form" role="tabpanel" aria-labelledby="tab-evaluator" data-tool="evaluator" hidden>
+        <h3>Evaluator</h3>
+        <details class="batch-info" open>
+          <summary>Engine and queue status</summary>
+          <div class="batch-info-body">
+            <dl class="status-panel" data-status-panel="evaluator">
+              <div><dt>Engine</dt><dd data-field="engine">Checking...</dd></div>
+              <div><dt>Next batch</dt><dd data-field="next">Checking...</dd></div>
+              <div><dt>Status</dt><dd data-field="counts">Checking...</dd></div>
+            </dl>
+            <p class="notice batch-note" data-batch-note></p>
+          </div>
+        </details>
+        <label class="field">
+          <span>Title <small>(optional)</small></span>
+          <input class="in" name="title" maxlength="120" autocomplete="off" placeholder="e.g. Cover letter, before and after">
+        </label>
+        <div class="field-pair">
+          <label class="field">
+            <span class="field-row"><span>Before</span><span class="count" data-count-for="e-before">0 words</span></span>
+            <textarea id="e-before" name="before" required placeholder="The draft before you improved it..."></textarea>
+          </label>
+          <label class="field">
+            <span class="field-row"><span>After</span><span class="count" data-count-for="e-after">0 words</span></span>
+            <textarea id="e-after" name="after" required placeholder="The draft after you improved it..."></textarea>
+          </label>
+        </div>
+        <p class="form-msg" role="alert" hidden></p>
+        <div class="form-actions"><button class="button" type="submit">Request report</button></div>
+      </form>
+    </section>
+
+    <!-- Result of an instant tool -->
+    <section class="panel side" id="side-instant" hidden>
+      <div class="panel-head">
+        <h3 id="result-title">Result</h3>
+        <button class="button secondary small" id="copy" type="button">Copy</button>
+      </div>
+      <textarea id="result" readonly placeholder="Your result appears here."></textarea>
+    </section>
+
+    <!-- Requests for a batch tool -->
+    <section class="panel side" id="side-batch" hidden>
+      <div class="panel-head">
+        <h3 id="requests-title">Your requests</h3>
+        <span class="count" id="requests-count"></span>
+      </div>
+      <p class="hint" id="requests-empty" hidden>No requests yet. Submit one and it shows up here.</p>
+      <ul class="jobs" id="jobs"></ul>
+    </section>
+  </div>
 </main>
+
+<dialog id="job-dialog" class="job-dialog">
+  <div class="panel-head">
+    <h3 id="job-dialog-title"></h3>
+    <button class="icon-btn" id="job-dialog-close" type="button" aria-label="Close">&times;</button>
+  </div>
+  <p class="hint" id="job-dialog-meta"></p>
+  <textarea id="job-dialog-text" readonly></textarea>
+  <div class="form-actions"><button class="button secondary" id="job-dialog-copy" type="button">Copy</button></div>
+</dialog>
+
 <script src="/app.js"></script>
 </body>
 </html>

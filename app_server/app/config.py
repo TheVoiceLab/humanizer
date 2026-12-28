@@ -36,6 +36,16 @@ class Settings(BaseSettings):
     # Ignored unless the Stripe key is a test key (sk_test_/rk_test_). Leave empty in production.
     mock_customer_email: str = ""
 
+    # Batch tools (Reconstructor, Evaluator). Requests are always accepted and queued; this flag says
+    # whether the batch worker is running right now. Offline means "processed within 24 hours".
+    batch_service_online: bool = False
+    # When the batch engine runs each day, as HH:MM in the given time zone. Shown to users as "next batch".
+    batch_run_time: str = "19:00"
+    batch_timezone: str = "America/New_York"
+    # Where the local request queue is kept. Empty = app_server/data. Local development only: serverless
+    # hosts such as Vercel can't keep files, so production needs a database-backed store.
+    job_data_dir: str = ""
+
     @property
     def allowed_tenants(self) -> set[str]:
         return {t.lower() for t in _split(self.entra_allowed_tenants)}
