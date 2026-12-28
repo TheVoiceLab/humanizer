@@ -41,6 +41,9 @@
   var count = document.getElementById("try-count");
   var msg = document.getElementById("try-msg");
   var upload = document.getElementById("try-upload");
+  var plus = document.getElementById("try-plus");
+  var menu = document.getElementById("try-menu");
+  var paste = document.getElementById("try-paste");
   var file = document.getElementById("try-file");
   var running = false;
 
@@ -70,7 +73,37 @@
 
   textarea.addEventListener("input", function () { msg.hidden = true; refresh(); });
 
-  upload.addEventListener("click", function () { file.click(); });
+  function setMenu(open) {
+    menu.hidden = !open;
+    plus.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  plus.addEventListener("click", function (e) { e.stopPropagation(); setMenu(menu.hidden); });
+  document.addEventListener("click", function (e) {
+    if (!menu.hidden && !menu.contains(e.target)) setMenu(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !menu.hidden) { setMenu(false); plus.focus(); }
+  });
+
+  upload.addEventListener("click", function () { setMenu(false); file.click(); });
+
+  paste.addEventListener("click", function () {
+    setMenu(false);
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      show("Your browser can't read the clipboard here. Paste into the box with Ctrl+V instead.", true);
+      return;
+    }
+    navigator.clipboard.readText().then(function (t) {
+      if (!t || !t.trim()) { show("Your clipboard has no text.", true); return; }
+      if (t.length > MAX_CHARS) { show("That text is over " + MAX_CHARS.toLocaleString() + " characters.", true); return; }
+      textarea.value = t;
+      msg.hidden = true;
+      refresh();
+      textarea.focus();
+    }, function () {
+      show("Clipboard access was blocked. Paste into the box with Ctrl+V instead.", true);
+    });
+  });
   file.addEventListener("change", function () {
     var f = file.files && file.files[0];
     file.value = "";

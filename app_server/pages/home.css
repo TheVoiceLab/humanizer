@@ -340,6 +340,13 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-try-go:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--lp-brand-dark); transform: translateY(-1px); }
 .lp-try-count { font-size: 0.875rem; color: var(--lp-note); }
 .lp-try-count { transition: color 0.2s; }
+.lp-try-tools { position: relative; }
+.lp-try-menu { position: absolute; left: 0; bottom: calc(100% + 0.5rem); z-index: 5; min-width: 15rem; padding: 0.35rem; background: var(--lp-card); border: 1px solid var(--lp-line); border-radius: 0.9rem; box-shadow: 0 14px 40px -18px var(--lp-shadow); }
+.lp-try-menu[hidden] { display: none; }
+.lp-try-menu button { display: block; width: 100%; padding: 0.55rem 0.75rem; font: inherit; font-size: 0.95rem; text-align: left; color: var(--lp-ink); background: transparent; border: 0; border-radius: 0.6rem; cursor: pointer; }
+.lp-try-menu button:hover, .lp-try-menu button:focus-visible { background: var(--lp-soft); color: var(--lp-brand-text); outline: none; }
+.lp-try-model { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 600; color: var(--lp-note); }
+.lp-try-model svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .lp-try-count.is-ok { color: var(--lp-good); }
 .lp-try-count.is-warn { color: #dc2626; font-weight: 600; }
 .lp-try-go[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
