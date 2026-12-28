@@ -5,6 +5,14 @@
   var MAX_CHARS = 20000;
   var MAX_FILE = 1024 * 1024;
 
+  /* Header: no background at the top of the page, frosted bar once scrolled */
+  var header = document.querySelector(".lp-header");
+  function onScroll() {
+    if (header) header.classList.toggle("is-scrolled", window.scrollY > 8);
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
   /* Flipping word */
   var flip = document.getElementById("flip");
   var words = ["essays", "reports", "articles", "emails", "cover letters", "stories"];

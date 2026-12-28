@@ -210,15 +210,26 @@ html:has(.lp) { scroll-behavior: smooth; }
 }
 
 /* Header */
+.lp { --lp-head-h: 4.2rem; }
+/* The bar floats over the top of the page with no background. home.js adds .is-scrolled once the
+   page moves, which fades in the frosted background and the bottom line. The negative margin lets
+   the hero sit underneath it, so the hero padding below adds the bar height back. */
 .lp-header {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--lp-head);
-  backdrop-filter: saturate(180%) blur(12px);
-  border-bottom: 1px solid var(--lp-line);
+  margin-bottom: calc(var(--lp-head-h) * -1);
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.25s, border-color 0.25s, backdrop-filter 0.25s, -webkit-backdrop-filter 0.25s;
 }
-.lp-header .lp-wrap { display: flex; align-items: center; justify-content: space-between; height: 4.2rem; }
+.lp-header.is-scrolled {
+  background: var(--lp-head);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom-color: var(--lp-line);
+}
+.lp-header .lp-wrap { display: flex; align-items: center; justify-content: space-between; height: var(--lp-head-h); }
 /* Logo: the pen nib is logo.svg used as a mask, so it is filled with the same red as the buttons. */
 .lp-logo { display: inline-flex; align-items: center; gap: 0.55rem; font-size: 1.2rem; font-weight: 800; line-height: 1; text-decoration: none; }
 .lp-logo-img {
@@ -240,7 +251,7 @@ html:has(.lp) { scroll-behavior: smooth; }
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  padding: 6.5rem 0 5rem;
+  padding: calc(6.5rem + var(--lp-head-h)) 0 5rem;
   text-align: center;
   background: var(--lp-bg);
 }
@@ -617,14 +628,15 @@ html:has(.lp) { scroll-behavior: smooth; }
   .lp-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) {
-  .lp-header .lp-wrap { width: calc(100% - 2rem); height: 3.8rem; }
+  .lp { --lp-head-h: 3.8rem; }
+  .lp-header .lp-wrap { width: calc(100% - 2rem); }
   .lp-logo { font-size: 1rem; gap: 0.45rem; }
   .lp-wordmark { letter-spacing: 0.04em; }
   .lp-actions { gap: 0.5rem; }
   .lp-header .lp-btn-sm { padding: 0.5rem 0.95rem; font-size: 0.9rem; }
   .lp-theme { width: 2.3rem; height: 2.3rem; }
   .lp-grid { grid-template-columns: 1fr; }
-  .lp-hero { padding-top: 3.5rem; }
+  .lp-hero { padding-top: calc(3.5rem + var(--lp-head-h)); }
   .lp-section { padding: 4rem 0; }
   .lp-result { flex-direction: column; }
   .lp-mark { white-space: normal; }
