@@ -51,7 +51,15 @@
     var ok = n >= MIN_CHARS;
     count.textContent = ok ? "\u2713 " + n + " characters" : n + " / " + MIN_CHARS + " characters";
     count.classList.toggle("is-ok", ok);
-    go.disabled = !ok || running;
+    go.disabled = running;
+    go.setAttribute("aria-disabled", ok ? "false" : "true");
+  }
+
+  var warnTimer = null;
+  function warn() {
+    count.classList.add("is-warn");
+    clearTimeout(warnTimer);
+    warnTimer = setTimeout(function () { count.classList.remove("is-warn"); }, 1500);
   }
 
   function show(text, isError) {
@@ -82,7 +90,8 @@
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (running || length() < MIN_CHARS) return;
+    if (running) return;
+    if (length() < MIN_CHARS) { warn(); return; }
     running = true;
     go.disabled = true;
     msg.hidden = false;
