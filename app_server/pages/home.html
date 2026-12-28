@@ -42,27 +42,32 @@
       <span class="lp-stars s2"></span>
     </div>
     <div class="lp-wrap">
-      <h1>Don't make your writing
-        <span class="lp-mark">worse<svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true"><path d="M3 8 C 40 2, 80 11, 120 5 S 175 3, 197 7"/></svg></span>
-        just to pass an AI detector.</h1>
-      <p class="lp-sub"><strong>Essay.Doctor:</strong> Better craft, naturally more human. When writing improves, the human feeling follows.</p>
+      <h1 aria-label="Make your essays, reports, articles and emails naturally human.">
+        <span class="lp-line" aria-hidden="true">Make your <span class="lp-type"><span id="flip">essays</span><span class="lp-caret"></span></span></span>
+        <span class="lp-line" aria-hidden="true">naturally human.</span>
+      </h1>
+
+      <form class="lp-try" id="try-form" novalidate>
+        <label class="lp-sr" for="try-text">Paste or upload your text</label>
+        <textarea id="try-text" name="text" maxlength="20000" placeholder="Paste your text here, or upload a file. At least 100 characters."></textarea>
+        <div class="lp-try-bar">
+          <div class="lp-try-tools">
+            <button class="lp-try-plus" id="try-upload" type="button" aria-label="Upload a .txt or .md file" title="Upload a .txt or .md file"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+            <input type="file" id="try-file" accept=".txt,.md,text/plain,text/markdown" hidden>
+          </div>
+          <div class="lp-try-end">
+            <span class="lp-try-count" id="try-count" aria-live="polite">0 / 100 characters</span>
+            <button class="lp-try-go" id="try-go" type="submit" disabled aria-label="Humanize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button>
+          </div>
+        </div>
+        <p class="lp-try-msg" id="try-msg" role="status" aria-live="polite" hidden></p>
+      </form>
       <div class="lp-cta">
         <a class="lp-btn lp-btn-primary" href="/login/external?next=/app.html">Try for free<svg class="lp-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
         <a class="lp-btn lp-btn-ghost" href="#problem">See how it works</a>
       </div>
       <p class="lp-fine">It's always free.</p>
 
-      <div class="lp-demo" role="group" aria-label="Example of a flat draft and an improved draft">
-        <div class="lp-pane">
-          <span class="lp-label before">Flat first draft</span>
-          <p>The project was good. It helped many people. People liked it and it made things better for everyone in the community.</p>
-        </div>
-        <div class="lp-pane">
-          <span class="lp-label after">After Essay.Doctor</span>
-          <p>The project made a real difference. Neighbors who once worked alone began sharing ideas, and the whole community grew stronger for it.</p>
-          <p class="lp-note">Illustrative example.</p>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -170,5 +175,6 @@
   </div>
 </footer>
 
+<script src="/home.js" defer></script>
 </body>
 </html>
