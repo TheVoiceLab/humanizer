@@ -102,6 +102,20 @@ def credit_purchase(uid: str, session_id: str, credits: int, amount_cents: int,
         raise
 
 
+def list_purchases(uid: str, limit: int = 100) -> list[dict]:
+    """This user's credit purchases, newest first. Reads only the user's own partition."""
+    container = _container()
+    if container is None:
+        raise RuntimeError("Cosmos DB is not configured")
+    query = ("SELECT TOP @limit c.credits, c.amountCents, c.createdAt FROM c "
+             "WHERE c.type = 'creditPurchase' AND c.userId = @uid ORDER BY c.createdAt DESC")
+    return list(container.query_items(
+        query=query,
+        parameters=[{"name": "@uid", "value": uid}, {"name": "@limit", "value": limit}],
+        partition_key=uid,
+    ))
+
+
 def get_profile(identity: dict) -> dict:
     container = _container()
     if container is None:

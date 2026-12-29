@@ -285,6 +285,22 @@ def credits(user: dict = Depends(api_user)):
                         headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/credits/history")
+def credit_history(user: dict = Depends(api_user)):
+    """The signed-in user's own credit purchases, newest first."""
+    uid = user.get("userId")
+    if not uid:
+        raise HTTPException(401, "Please sign in again.")
+    try:
+        rows = users.list_purchases(uid)
+    except Exception:
+        log.exception("Could not read the payment history")
+        raise HTTPException(503, "Your payment history is temporarily unavailable.")
+    items = [{"date": r.get("createdAt"), "amountCents": r.get("amountCents"), "credits": r.get("credits")}
+             for r in rows]
+    return JSONResponse({"items": items}, headers={"Cache-Control": "no-store"})
+
+
 def _billing_ready() -> None:
     if not billing.configured(get_settings()):
         raise HTTPException(503, "Membership billing isn't set up yet")

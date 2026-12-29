@@ -73,11 +73,12 @@
   function creditNotice(text, kind) {
     const box = $("credit-notice");
     if (!box) return;
-    box.textContent = text;
+    $("credit-notice-text").textContent = text;
     box.classList.toggle("error", kind === "error");
     box.classList.toggle("ok", kind === "ok");
     box.hidden = !text;
   }
+  $("credit-notice-close")?.addEventListener("click", () => { $("credit-notice").hidden = true; });
   async function handleCheckoutReturn() {
     const params = new URLSearchParams(location.search);
     const outcome = params.get("credits");
@@ -345,13 +346,50 @@
     .then((s) => {
       if (!s.signedIn) return;
       $("user-email").textContent = s.email || "";
-      const first = (s.name || "").trim().split(/\s+/)[0];
-      if (first) $("welcome").textContent = `Welcome back, ${first}!`;
-      const initial = (first || s.email || "").charAt(0).toUpperCase();
+      // Names are never asked for (they can be "unknown"), so the avatar uses the email's first letter.
+      const initial = (s.email || "").charAt(0).toUpperCase();
       if (initial) $("avatar-initial").textContent = initial;
       $("admin-link").hidden = !s.isAdmin; // display only; the server checks admin on /admin itself
     })
     .catch(() => {});
+
+  // ---- payment history ----
+  const historyDialog = $("history-dialog");
+  async function openHistory() {
+    const status = $("history-status");
+    const table = $("history-table");
+    const rows = $("history-rows");
+    rows.replaceChildren();
+    table.hidden = true;
+    status.textContent = "Loading…";
+    historyDialog.showModal();
+    try {
+      const { items } = await api("/api/credits/history");
+      if (!items.length) {
+        status.textContent = "No purchases yet. Credits you buy will show up here.";
+        return;
+      }
+      for (const item of items) {
+        const tr = document.createElement("tr");
+        const cells = [
+          item.date ? new Date(item.date).toLocaleDateString([], { dateStyle: "medium" }) : "-",
+          typeof item.amountCents === "number" ? `$${(item.amountCents / 100).toFixed(2)}` : "-",
+          typeof item.credits === "number" ? item.credits.toLocaleString() : "-",
+        ];
+        for (const text of cells) {
+          const td = document.createElement("td");
+          td.textContent = text;
+          tr.append(td);
+        }
+        rows.append(tr);
+      }
+      status.textContent = `${items.length} purchase${items.length === 1 ? "" : "s"}`;
+      table.hidden = false;
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  }
+  $("history-close").addEventListener("click", () => historyDialog.close());
 
   // ---- account menu ----
   const accountBtn = $("account-btn");
@@ -361,6 +399,7 @@
     accountBtn.setAttribute("aria-expanded", String(open));
   };
   accountBtn.addEventListener("click", (e) => { e.stopPropagation(); setAccountMenu(accountMenu.hidden); });
+  $("history-btn").addEventListener("click", () => { setAccountMenu(false); openHistory(); });
   document.addEventListener("click", (e) => { if (!accountMenu.hidden && !accountMenu.contains(e.target)) setAccountMenu(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !accountMenu.hidden) { setAccountMenu(false); accountBtn.focus(); } });
 

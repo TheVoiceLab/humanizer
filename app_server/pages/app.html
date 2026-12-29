@@ -32,6 +32,7 @@
       <button type="button" class="avatar-btn" id="account-btn" aria-label="Account" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu"><span id="avatar-initial"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></button>
       <div class="account-menu" id="account-menu" role="menu" hidden>
         <p class="account-email" id="user-email"></p>
+        <button type="button" class="menu-btn" role="menuitem" id="history-btn">Payment history</button>
         <a href="/" role="menuitem">Home</a>
         <a href="/ethics" role="menuitem">Ethics</a>
         <a href="mailto:customer@essay.doctor" role="menuitem">Contact</a>
@@ -45,8 +46,10 @@
 
 <section class="ws-hero">
   <p class="ws-kicker">Pick a tool above. Batch tools take your request now and send the result when it's ready.</p>
-  <h1 class="ws-welcome" id="welcome">Welcome back!</h1>
-  <p class="notice credit-notice" id="credit-notice" role="status" hidden></p>
+  <div class="notice credit-notice" id="credit-notice" role="status" hidden>
+    <span id="credit-notice-text"></span>
+    <button type="button" class="notice-close" id="credit-notice-close" aria-label="Dismiss message" title="Dismiss">&times;</button>
+  </div>
 </section>
 
 <main class="ws">
@@ -233,6 +236,21 @@
   <p class="hint" id="job-dialog-meta"></p>
   <textarea id="job-dialog-text" readonly></textarea>
   <div class="form-actions"><button class="button secondary" id="job-dialog-copy" type="button">Copy</button></div>
+</dialog>
+
+<dialog id="history-dialog" class="credit-dialog history-dialog" aria-labelledby="history-title">
+  <div class="panel-head">
+    <div>
+      <h3 id="history-title">Payment history</h3>
+      <p class="hint">Your credit purchases, newest first.</p>
+    </div>
+    <button class="icon-btn" id="history-close" type="button" aria-label="Close">&times;</button>
+  </div>
+  <p class="hint" id="history-status" role="status"></p>
+  <table class="history-table" id="history-table" hidden>
+    <thead><tr><th scope="col">Date</th><th scope="col">Paid</th><th scope="col">Credits</th></tr></thead>
+    <tbody id="history-rows"></tbody>
+  </table>
 </dialog>
 
 <dialog id="credit-dialog" class="credit-dialog">
