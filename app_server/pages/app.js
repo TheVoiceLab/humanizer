@@ -13,7 +13,8 @@
   let stats = null;       // {reconstructor: {completed, pending}, evaluator: {...}}
   let jobs = [];          // Evaluator requests (local queue)
   // Reconstructor requests (Azure SQL): paged summaries; results are fetched when opened.
-  const recon = { items: [], next: null, total: 0, loaded: false, error: "", q: "", seq: 0 };
+  // status: "" (all), "queued" (queued or processing) or "completed" (done).
+  const recon = { items: [], next: null, total: 0, loaded: false, error: "", q: "", status: "", seq: 0 };
 
   // ---- helpers ----
   async function api(path, options = {}) {
@@ -252,11 +253,17 @@
     const total = isRecon ? recon.total : mine.length;
     $("requests-count").textContent = total ? `${total}` : "";
     $("requests-empty").hidden = mine.length > 0 || (isRecon && (!recon.loaded || !!recon.error));
+    const which = { queued: "queued ", completed: "completed " }[recon.status] || "";
     $("requests-empty").textContent = isRecon && recon.q
-      ? `No requests with "${recon.q}" in the title.`
-      : "No requests yet. Submit one and it shows up here.";
-    // Search shows once there is something to search, and stays while a search is active.
-    $("jobs-search-wrap").hidden = !(isRecon && (recon.q || recon.total > 0));
+      ? `No ${which}requests with "${recon.q}" in the title.`
+      : isRecon && recon.status
+        ? `No ${which}requests.`
+        : "No requests yet. Submit one and it shows up here.";
+    // Filter and search show once there is something to narrow, and stay while either is active.
+    $("jobs-search-wrap").hidden = !(isRecon && (recon.q || recon.status || recon.total > 0));
+    for (const chip of document.querySelectorAll(".filter-chip")) {
+      chip.setAttribute("aria-pressed", String(chip.dataset.status === recon.status));
+    }
     $("jobs-more").hidden = !(isRecon && recon.next);
     $("jobs-error").hidden = !(isRecon && recon.error);
     $("jobs-error").textContent = isRecon ? recon.error : "";
@@ -383,6 +390,7 @@
     const params = new URLSearchParams();
     if (more && recon.next) params.set("before", recon.next);
     if (recon.q) params.set("q", recon.q);
+    if (recon.status) params.set("status", recon.status);
     try {
       const query = params.toString();
       const page = await api(`/api/reconstructor/requests${query ? `?${query}` : ""}`);
@@ -401,6 +409,16 @@
     if (current === "reconstructor") renderJobs();
   }
   $("jobs-more").addEventListener("click", () => loadRecon(true));
+
+  for (const chip of document.querySelectorAll(".filter-chip")) {
+    chip.addEventListener("click", () => {
+      if (chip.dataset.status === recon.status) return;
+      recon.status = chip.dataset.status;
+      $("jobs-scroll").scrollTop = 0;
+      renderJobs(); // move the highlight right away; the list follows when it loads
+      loadRecon();
+    });
+  }
 
   let searchTimer = null;
   $("jobs-search").addEventListener("input", (e) => {
@@ -431,6 +449,8 @@
       reconDetail.delete(j.id); // the output may be there now
       return f;
     });
+    // With a status filter on, a request that changed may now belong in the other view: reload.
+    if (changed && recon.status) return loadRecon();
     if (changed && current === "reconstructor") renderJobs();
   }
 
@@ -532,9 +552,10 @@
           form.reset();
           for (const c of form.querySelectorAll("[data-count-for]")) c.textContent = "0 words";
           if (tool === "reconstructor") {
-            if (recon.q) {
-              // Clear the search so the new request is visible at the top.
+            if (recon.q || recon.status === "completed") {
+              // Clear the search and filter so the new (queued) request is visible at the top.
               recon.q = "";
+              recon.status = "";
               $("jobs-search").value = "";
               loadRecon();
             } else {

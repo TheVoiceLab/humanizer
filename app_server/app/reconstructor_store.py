@@ -124,24 +124,34 @@ def _like_pattern(q: str) -> str:
     return f"%{escaped}%"
 
 
-def list_page(user_id: str, before: int | None = None, limit: int = PAGE_SIZE, q: str = "") -> dict:
+# List filters: "queued" is everything still waiting (queued or being processed), "completed" is done.
+STATUS_FILTERS = {"queued": OPEN_STATUSES, "completed": ("done",)}
+
+
+def list_page(user_id: str, before: int | None = None, limit: int = PAGE_SIZE, q: str = "",
+              status: str = "") -> dict:
     """One page of this user's requests, newest first, summaries only.
 
-    q filters by title (case-insensitive, substring; ignored under 2 characters). Returns
-    {items, next, total}; total counts the matches on the first page and is None on later pages.
-    Pass `next` back as `before` to get the following page.
+    q filters by title (case-insensitive, substring; ignored under 2 characters). status is "" (all),
+    "queued" or "completed" (see STATUS_FILTERS). Returns {items, next, total}; total counts the
+    matches on the first page and is None on later pages. Pass `next` back as `before` to get the
+    following page.
     """
     limit = max(1, min(limit, 50))
     q = q.strip()[:MAX_QUERY_CHARS]
     if len(q) < MIN_QUERY_CHARS:
         q = ""  # one character matches almost everything; treat it as no search
+    wanted = STATUS_FILTERS.get(status, ())
 
     def work(cur):
         where, args = "UserId = ?", [user_id]
         if q:
             where += " AND Title LIKE ?"
             args.append(_like_pattern(q))
-        count_args = tuple(args)
+        if wanted:
+            where += f" AND Status IN ({', '.join('?' for _ in wanted)})"
+            args.extend(wanted)
+        count_where, count_args = where, tuple(args)
         if before is not None:
             where += " AND Seq < ?"
             args.append(before)
@@ -150,8 +160,7 @@ def list_page(user_id: str, before: int | None = None, limit: int = PAGE_SIZE, q
         rows = cur.fetchall()
         total = None  # Load more pages skip the count; the browser keeps the first page's total
         if before is None:
-            cur.execute("SELECT COUNT(*) FROM dbo.ReconstructorRequests WHERE UserId = ?"
-                        + (" AND Title LIKE ?" if q else ""), count_args)
+            cur.execute(f"SELECT COUNT(*) FROM dbo.ReconstructorRequests WHERE {count_where}", count_args)
             total = cur.fetchone()[0]
         items = [_summary(r) for r in rows[:limit]]
         return {"items": items, "next": items[-1]["cursor"] if len(rows) > limit else None, "total": total}

@@ -540,11 +540,15 @@ def _recon_guard(fn, *args):
 
 
 @app.get("/api/reconstructor/requests")
-def list_reconstructor(before: int | None = None, q: str = "", user: dict = Depends(api_user)):
-    """One page (20) of the user's Reconstructor requests, newest first, summaries only. q searches titles."""
+def list_reconstructor(before: int | None = None, q: str = "",
+                       status: Literal["", "queued", "completed"] = "", user: dict = Depends(api_user)):
+    """One page (20) of the user's Reconstructor requests, newest first, summaries only.
+
+    q searches titles; status narrows to "queued" (still waiting) or "completed" (done).
+    """
     if len(q) > recon.MAX_QUERY_CHARS:
         raise HTTPException(400, "Search text is too long.")
-    page = _recon_guard(recon.list_page, user["id"], before, recon.PAGE_SIZE, q)
+    page = _recon_guard(recon.list_page, user["id"], before, recon.PAGE_SIZE, q, status)
     return JSONResponse(page, headers=_NO_STORE)
 
 

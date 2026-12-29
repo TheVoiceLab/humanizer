@@ -223,10 +223,17 @@
         <h3 id="requests-title">Your requests</h3>
         <span class="count" id="requests-count"></span>
       </div>
-      <label class="jobs-search" id="jobs-search-wrap" hidden>
-        <span class="sr-only">Search your requests by title</span>
-        <input class="in" type="search" id="jobs-search" maxlength="100" autocomplete="off" placeholder="Search by title…">
-      </label>
+      <div class="jobs-tools" id="jobs-search-wrap" hidden>
+        <div class="jobs-filter" role="group" aria-label="Show requests">
+          <button type="button" class="filter-chip" data-status="" aria-pressed="true">All</button>
+          <button type="button" class="filter-chip" data-status="queued" aria-pressed="false">Queued</button>
+          <button type="button" class="filter-chip" data-status="completed" aria-pressed="false">Completed</button>
+        </div>
+        <label class="jobs-search">
+          <span class="sr-only">Search your requests by title</span>
+          <input class="in" type="search" id="jobs-search" maxlength="100" autocomplete="off" placeholder="Search by title…">
+        </label>
+      </div>
       <p class="hint" id="requests-empty" hidden>No requests yet. Submit one and it shows up here.</p>
       <div class="jobs-scroll" id="jobs-scroll">
         <ul class="jobs" id="jobs"></ul>
