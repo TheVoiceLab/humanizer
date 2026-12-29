@@ -18,7 +18,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from mcp.client.auth import OAuthClientProvider, TokenStorage
-from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAuthToken
+from mcp.shared.auth import (AuthorizationCodeResult, OAuthClientInformationFull, OAuthClientMetadata,
+                             OAuthToken)
 
 SERVER_URL = "https://phrasly.ai/api/mcp"
 CALLBACK_PORT = 3030
@@ -85,13 +86,14 @@ class _Callback:
         self.server = HTTPServer(("127.0.0.1", CALLBACK_PORT), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
-    def wait(self, timeout: float = 300) -> tuple[str, str | None]:
+    def wait(self, timeout: float = 300) -> AuthorizationCodeResult:
         if not self.done.wait(timeout):
             raise TimeoutError("No sign-in within 5 minutes.")
         self.server.shutdown()
         if "code" not in self.result:
             raise RuntimeError(f"Sign-in failed: {self.result}")
-        return self.result["code"], self.result.get("state")
+        return AuthorizationCodeResult(code=self.result["code"], state=self.result.get("state"),
+                                       iss=self.result.get("iss"))
 
 
 def oauth_provider(server_url: str = SERVER_URL) -> OAuthClientProvider:
@@ -102,8 +104,13 @@ def oauth_provider(server_url: str = SERVER_URL) -> OAuthClientProvider:
         print(f"Opening your browser to sign in to Phrasly:\n  {auth_url}", flush=True)
         webbrowser.open(auth_url)
 
-    async def callback_handler() -> tuple[str, str | None]:
+    async def callback_handler() -> AuthorizationCodeResult:
         return await asyncio.to_thread(callback["cb"].wait)
+
+    async def select_scopes(offered: list[str]) -> list[str]:
+        # Phrasly's MCP server lists no scopes of its own, so ask for everything its sign-in offers
+        # (humanize, detect, account). Passing this callback avoids the SDK's deprecated fallback.
+        return offered
 
     return OAuthClientProvider(
         server_url=server_url,
@@ -117,4 +124,5 @@ def oauth_provider(server_url: str = SERVER_URL) -> OAuthClientProvider:
         storage=FileTokenStorage(),
         redirect_handler=redirect_handler,
         callback_handler=callback_handler,
+        select_scopes=select_scopes,
     )

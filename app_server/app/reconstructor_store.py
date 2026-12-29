@@ -245,6 +245,22 @@ def set_result(request_id: str, result: str) -> dict | None:
     return admin_detail(rid)
 
 
+def set_failed(request_id: str, message: str) -> bool:
+    """Worker: mark a request failed with a short reason the user can read. False if it doesn't exist."""
+    rid = _valid_id(request_id)
+    if not rid:
+        return False
+    now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+
+    def work(cur):
+        cur.execute("UPDATE dbo.ReconstructorRequests SET Status = 'failed', ErrorMessage = ?, "
+                    "StartedAt = COALESCE(StartedAt, ?), FinishedAt = ? WHERE Id = ?",
+                    (message[:500], now, now, rid))
+        return cur.rowcount
+
+    return _run(work) == 1
+
+
 def pending_all(limit: int = 500) -> dict:
     """Admin view: every user's queued or processing requests, oldest first (queue order).
 

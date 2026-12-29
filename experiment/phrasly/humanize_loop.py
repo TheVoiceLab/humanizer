@@ -79,7 +79,7 @@ async def main() -> int:
             await session.initialize()
             tools = {t.name: t for t in (await session.list_tools()).tools}
             tool = pick_tool(tools)
-            arg = text_argument(tool.inputSchema or {})
+            arg = text_argument(getattr(tool, "input_schema", None) or getattr(tool, "inputSchema", None) or {})
             print(f"Ready: tool '{tool.name}' (text goes in '{arg}').", flush=True)
 
             while True:
@@ -98,7 +98,8 @@ async def main() -> int:
                     print(f"Call failed: {type(e).__name__}: {e}")
                     continue
                 out = "\n".join(c.text for c in result.content if getattr(c, "type", "") == "text")
-                print(("ERROR: " if result.isError else "") + (out or "(empty result)"))
+                is_error = getattr(result, "is_error", None) if hasattr(result, "is_error") else getattr(result, "isError", False)
+                print(("ERROR: " if is_error else "") + (out or "(empty result)"))
                 print("-" * 60, flush=True)
 
 
