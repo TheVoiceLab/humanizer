@@ -12,7 +12,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, credits as credit_store, engine_status, jobs, reconstructor_store as recon, users
+from . import auth, billing, credits as credit_store, deceptioner, engine_status, jobs, reconstructor_store as recon, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -433,9 +433,44 @@ def membership_portal(request: Request, user: dict = Depends(billing_user)):
     return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
 
 
+class RewriteIn(BaseModel):
+    # `text` is the app API shape; `inputTextBox` keeps compatibility with the extension payload.
+    text: str = Field("", max_length=60_000)
+    inputTextBox: str = Field("", max_length=60_000)
+
+
+def _deceptioner_detail(exc: deceptioner.DeceptionerError) -> str:
+    status = f" HTTP {exc.status}" if exc.status is not None else ""
+    detail = str(exc).strip() or "No response details were returned."
+    return f"Deceptioner response{status}: {detail}"
+
+
 @app.post("/api/rewrite")
-def rewrite(_: dict = Depends(api_user)):
-    raise HTTPException(501, "Rewriting is not connected yet.")
+def rewrite(body: RewriteIn, request: Request, _: dict = Depends(api_user)):
+    """Correct grammar through the configured external writing provider."""
+    _json_post(request)
+    text = body.text.strip() or body.inputTextBox.strip()
+    if not text:
+        raise HTTPException(400, "Paste the text you want corrected.")
+
+    try:
+        result = deceptioner.correct(get_settings(), text)
+    except deceptioner.DeceptionerError as exc:
+        if exc.status == 429:
+            raise HTTPException(503, _deceptioner_detail(exc)) from exc
+        if exc.status in (401, 403):
+            raise HTTPException(503, _deceptioner_detail(exc)) from exc
+        if exc.status is None:
+            raise HTTPException(503, _deceptioner_detail(exc)) from exc
+        log.warning("Grammar-correction provider returned HTTP %s", exc.status)
+        raise HTTPException(502, _deceptioner_detail(exc)) from exc
+
+    return JSONResponse({
+        "status": "success",
+        "text": result["paraphrased_text"],
+        "paraphrased_text": result["paraphrased_text"],
+        "prev_paraphrased_text": result.get("prev_paraphrased_text"),
+    }, headers={"Cache-Control": "no-store"})
 
 
 # ---- Workspace tools: Reconstructor and Evaluator (batch queue), Stylizer and Descriptioner (instant) ----
@@ -584,6 +619,60 @@ def create_reconstructor(body: ReconstructorIn, request: Request, user: dict = D
         log.exception("Reconstructor storage failed")
         raise HTTPException(503, _RECON_DOWN)
     return JSONResponse(item, status_code=201, headers=_NO_STORE)
+
+
+@app.post("/api/reconstructor/requests/instant", status_code=201)
+def instant_reconstructor(body: ReconstructorIn, request: Request, user: dict = Depends(api_user)):
+    """Process a Reconstructor request immediately and save the completed result."""
+    _json_post(request)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "Paste the text you want reconstructed.")
+
+    item = None
+
+    def mark_failed(message: str) -> None:
+        if item is None:
+            return
+        try:
+            recon.set_failed(item["id"], message)
+        except recon.StorageError:
+            log.exception("Could not mark instant Reconstructor request failed")
+
+    try:
+        # Create the row first so the request is retained even when the provider fails.
+        item = _recon_guard(recon.create, user["id"], body.title, text, True)
+        if not _recon_guard(recon.claim, item["id"]):
+            raise HTTPException(503, "The request could not be started. Please try again.")
+
+        provider_result = deceptioner.correct(get_settings(), text)
+        saved = _recon_guard(recon.set_result, item["id"], provider_result["paraphrased_text"])
+        if saved is None:
+            raise HTTPException(503, "The result could not be saved. Please try again.")
+        detail = _recon_guard(recon.get_detail, user["id"], item["id"])
+        if detail is None:
+            raise HTTPException(503, "The completed request could not be loaded.")
+        return JSONResponse(detail, status_code=201, headers=_NO_STORE)
+    except recon.QueueFull:
+        raise HTTPException(429, f"You already have {recon.MAX_OPEN_PER_USER} open requests. "
+                                 "Wait for some to finish before adding more.")
+    except deceptioner.DeceptionerError as exc:
+        mark_failed(str(exc))
+        if exc.status == 429:
+            raise HTTPException(503, _deceptioner_detail(exc)) from exc
+        if exc.status in (401, 403):
+            raise HTTPException(503, _deceptioner_detail(exc)) from exc
+        if exc.status is None:
+            raise HTTPException(503, _deceptioner_detail(exc)) from exc
+        log.warning("Instant Reconstructor provider returned HTTP %s: %s", exc.status, str(exc))
+        raise HTTPException(502, str(exc)) from exc
+    except HTTPException as exc:
+        mark_failed(str(exc.detail))
+        raise
+    except Exception as exc:
+        mark_failed(f"Instant processing failed: {type(exc).__name__}: {exc}")
+        log.exception("Instant Reconstructor processing failed")
+        raise HTTPException(502, "Instant processing failed. Please try again.") from exc
 
 
 # ---- Admin: System page (Reconstructor tab) ----

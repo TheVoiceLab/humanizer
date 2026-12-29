@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     # Where the local request queue is kept. Empty = app_server/data. Local development only: serverless
     # hosts such as Vercel can't keep files, so production needs a database-backed store.
     job_data_dir: str = ""
+    # External grammar-correction provider. The endpoint may be the provider root or a full API path.
+    deceptioner_endpoint: str = ""
+    deceptioner_key: str = ""
 
     @property
     def allowed_tenants(self) -> set[str]:

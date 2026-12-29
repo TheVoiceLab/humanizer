@@ -135,6 +135,10 @@
     if (length() < MIN_CHARS) { warn(); return; }
     running = true;
     go.disabled = true;
+    go.classList.add("is-loading");
+    go.setAttribute("aria-busy", "true");
+    go.setAttribute("aria-label", "Processing");
+    go.innerHTML = '<span class="lp-button-spin" aria-hidden="true"></span>';
     msg.hidden = false;
     msg.className = "lp-try-msg";
     msg.innerHTML = '<span class="lp-spin" aria-hidden="true"></span><span>Humanizing your text\u2026</span>';

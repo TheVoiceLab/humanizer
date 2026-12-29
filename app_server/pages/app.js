@@ -538,6 +538,53 @@
     }
   }
 
+  $("instant-reconstructor")?.addEventListener("click", async () => {
+    const form = $("panel-reconstructor");
+    const button = $("instant-reconstructor");
+    const queueButton = form.querySelector('button[type="submit"]');
+    const text = form.querySelector('[name="text"]').value.trim();
+    if (!text) {
+      message(form, "Paste the text you want processed.", true);
+      return;
+    }
+
+    const label = button.textContent;
+    button.disabled = true;
+    queueButton.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Processing…";
+    message(form, "Sending the text for instant processing…", false, true);
+    try {
+      const job = await postJSON("/api/reconstructor/requests/instant", {
+        title: form.querySelector('[name="title"]').value,
+        text,
+      });
+      if (!job || !job.id) throw new Error("Instant processing returned an invalid task response.");
+      form.reset();
+      for (const c of form.querySelectorAll("[data-count-for]")) c.textContent = "0 words";
+      reconDetail.set(job.id, job);
+      if (recon.q || (recon.status && recon.status !== "completed")) {
+        recon.q = "";
+        recon.status = "";
+        $("jobs-search").value = "";
+        await loadRecon();
+      } else {
+        recon.items = [job, ...recon.items];
+        recon.total += 1;
+        renderJobs();
+      }
+      refreshStatus();
+      message(form, "Processed and saved as completed.", false);
+    } catch (e) {
+      message(form, e.message, true);
+    } finally {
+      button.disabled = false;
+      queueButton.disabled = false;
+      button.removeAttribute("aria-busy");
+      button.textContent = label;
+    }
+  });
+
   for (const form of document.querySelectorAll(".tool-form")) {
     form.addEventListener("submit", (e) => {
       e.preventDefault();
