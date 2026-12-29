@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     cosmos_database: str = "essay-doctor"
     cosmos_users_container: str = "users"
 
+    # Azure SQL: one table per tool (Reconstructor first). SQL authentication.
+    azure_sql_server: str = ""      # e.g. <server-name>.database.windows.net
+    azure_sql_database: str = ""
+    azure_sql_user: str = ""
+    azure_sql_password: str = ""
+
     # Batch tools (Reconstructor, Evaluator). Requests are always accepted and queued; this flag says
     # whether the batch worker is running right now. Offline means "processed within 24 hours".
     batch_service_online: bool = False

@@ -8,9 +8,12 @@
 
   let current = "reconstructor";
   let batchOnline = null; // null until the first status check
+  let engines = null;     // {reconstructor: true|false, evaluator: ...}
   let nextBatch = null;   // ISO time of the next scheduled batch
   let stats = null;       // {reconstructor: {completed, pending}, evaluator: {...}}
-  let jobs = [];
+  let jobs = [];          // Evaluator requests (local queue)
+  // Reconstructor requests (Azure SQL): paged summaries; results are fetched when opened.
+  const recon = { items: [], next: null, total: 0, loaded: false, error: "" };
 
   // ---- helpers ----
   async function api(path, options = {}) {
@@ -108,11 +111,27 @@
     creditNotice("Your payment is still processing. Your credits will appear once it clears.", "info");
   }
 
-  function message(form, text, isError) {
+  // Tool form messages. Finished messages get a × to dismiss them; "working" ones don't.
+  function message(form, text, isError, working = false) {
     const box = form.querySelector(".form-msg");
-    box.textContent = text;
+    box.replaceChildren();
     box.classList.toggle("error", !!isError);
+    box.classList.toggle("working", working);
+    box.classList.add("dismissible");
     box.hidden = !text;
+    if (!text) return;
+    const span = document.createElement("span");
+    span.textContent = text;
+    box.append(span);
+    if (working) return;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "notice-close";
+    close.setAttribute("aria-label", "Dismiss message");
+    close.title = "Dismiss";
+    close.textContent = "×";
+    close.addEventListener("click", () => { box.hidden = true; });
+    box.append(close);
   }
 
   // ---- sliding highlight behind the selected tab ----
@@ -185,21 +204,26 @@
     return `${time} ${day}${zone ? ` (${zone.value})` : ""}`;
   }
 
+  // Each batch tool has its own engine switch; fall back to the shared flag if the server didn't say.
+  const engineFor = (tool) => (engines && tool in engines ? engines[tool] : batchOnline);
+
   function paintService() {
     for (const note of document.querySelectorAll("[data-batch-note]")) {
-      note.classList.toggle("online", batchOnline === true);
-      note.classList.toggle("offline", batchOnline === false);
+      const on = engineFor(note.closest("[data-tool]")?.dataset.tool);
+      note.classList.toggle("online", on === true);
+      note.classList.toggle("offline", on === false);
       note.textContent =
-        batchOnline === null ? ""
-        : batchOnline ? "The engine is on, so your request is processed as soon as it reaches the front of the queue."
+        on === null ? ""
+        : on ? "The engine is on, so your request is processed as soon as it reaches the front of the queue."
         : "The engine is off right now. You can still submit: your request waits in the queue and is processed in the next batch, within 24 hours.";
     }
     for (const panel of document.querySelectorAll("[data-status-panel]")) {
+      const on = engineFor(panel.dataset.statusPanel);
       const engine = panel.querySelector('[data-field="engine"]');
       engine.replaceChildren();
       const label = document.createElement("span");
-      label.className = `eng ${batchOnline === true ? "on" : batchOnline === false ? "off" : ""}`;
-      label.textContent = batchOnline === null ? "Checking..." : batchOnline ? "On" : "Off";
+      label.className = `eng ${on === true ? "on" : on === false ? "off" : ""}`;
+      label.textContent = on === null ? "Checking..." : on ? "On" : "Off";
       engine.append(label);
       panel.querySelector('[data-field="next"]').textContent = nextBatch ? whenLabel(nextBatch) : "-";
       const mine = stats && stats[panel.dataset.statusPanel];
@@ -212,6 +236,7 @@
     try {
       const s = await api("/api/service-status");
       batchOnline = s.batchOnline;
+      engines = s.engines || null;
       nextBatch = s.nextBatch;
       stats = s.stats;
     } catch { /* keep the last known values */ }
@@ -222,9 +247,14 @@
   function renderJobs() {
     const list = $("jobs");
     list.replaceChildren();
-    const mine = jobs.filter((j) => j.tool === current);
-    $("requests-count").textContent = mine.length ? `${mine.length}` : "";
-    $("requests-empty").hidden = mine.length > 0;
+    const isRecon = current === "reconstructor";
+    const mine = isRecon ? recon.items : jobs.filter((j) => j.tool === current);
+    const total = isRecon ? recon.total : mine.length;
+    $("requests-count").textContent = total ? `${total}` : "";
+    $("requests-empty").hidden = mine.length > 0 || (isRecon && (!recon.loaded || !!recon.error));
+    $("jobs-more").hidden = !(isRecon && recon.next);
+    $("jobs-error").hidden = !(isRecon && recon.error);
+    $("jobs-error").textContent = isRecon ? recon.error : "";
     for (const job of mine) {
       const li = document.createElement("li");
       li.className = "job";
@@ -243,6 +273,11 @@
       meta.className = "job-meta";
       const waiting = job.status === "queued" || job.status === "processing";
       meta.textContent = `${job.words} words · sent ${fmt(job.createdAt)}` + (waiting ? ` · expected by ${fmt(job.expectedBy)}` : "");
+      if (job.tool === "reconstructor") {
+        li.append(reconFold(job, top, meta));
+        list.append(li);
+        continue;
+      }
       li.append(top, meta);
 
       if (job.status === "failed" && job.error) {
@@ -251,7 +286,7 @@
         err.textContent = job.error;
         li.append(err);
       }
-      if (job.status === "done" && job.result) {
+      if (job.status === "done" && (job.tool === "reconstructor" || job.result)) {
         const view = document.createElement("button");
         view.type = "button";
         view.className = "button secondary small";
@@ -263,16 +298,140 @@
     }
   }
 
-  async function refreshJobs() {
-    try { jobs = await api("/api/jobs"); } catch { return; }
-    if (BATCH.has(current)) renderJobs();
+  // A Reconstructor request unfolds to show the input and the output. Texts are fetched on first unfold.
+  const reconOpen = new Set();     // ids unfolded, kept across re-renders
+  const reconDetail = new Map();   // id -> {input, result}
+
+  function textBlock(label, value, placeholder) {
+    const wrap = document.createElement("div");
+    wrap.className = "fold-block";
+    const head = document.createElement("div");
+    head.className = "fold-head";
+    const name = document.createElement("span");
+    name.textContent = label;
+    head.append(name);
+    const box = document.createElement("textarea");
+    box.readOnly = true;
+    box.value = value || "";
+    box.placeholder = placeholder || "";
+    if (value) {
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "button secondary small";
+      copy.textContent = "Copy";
+      bindCopy(copy, () => box);
+      head.append(copy);
+    }
+    wrap.append(head, box);
+    return wrap;
   }
 
-  function openResult(job) {
+  function fillFold(body, job, detail) {
+    body.replaceChildren();
+    if (job.status === "failed" && job.error) {
+      const err = document.createElement("p");
+      err.className = "job-error";
+      err.textContent = job.error;
+      body.append(err);
+    }
+    const waiting = job.status === "queued" || job.status === "processing";
+    body.append(
+      textBlock("Your input", detail.input),
+      textBlock("Output", detail.result, waiting ? "Not ready yet. The output appears here when it's done." : "No output."),
+    );
+  }
+
+  async function loadFold(body, job) {
+    let detail = reconDetail.get(job.id);
+    if (!detail) {
+      body.replaceChildren(Object.assign(document.createElement("p"), { className: "hint", textContent: "Loading…" }));
+      try {
+        detail = await api(`/api/reconstructor/requests/${encodeURIComponent(job.id)}`);
+        reconDetail.set(job.id, detail);
+      } catch (e) {
+        body.replaceChildren(Object.assign(document.createElement("p"), { className: "job-error", textContent: e.message }));
+        return;
+      }
+    }
+    fillFold(body, job, detail);
+  }
+
+  function reconFold(job, top, meta) {
+    const fold = document.createElement("details");
+    fold.className = "job-fold";
+    const summary = document.createElement("summary");
+    summary.append(top, meta);
+    const body = document.createElement("div");
+    body.className = "fold-body";
+    fold.append(summary, body);
+    fold.addEventListener("toggle", () => {
+      if (fold.open) { reconOpen.add(job.id); loadFold(body, job); } else reconOpen.delete(job.id);
+    });
+    if (reconOpen.has(job.id)) { fold.open = true; }
+    return fold;
+  }
+
+  async function loadRecon(more = false) {
+    const button = $("jobs-more");
+    button.disabled = true;
+    try {
+      const page = await api(`/api/reconstructor/requests${more && recon.next ? `?before=${recon.next}` : ""}`);
+      recon.items = more ? [...recon.items, ...page.items] : page.items;
+      recon.next = page.next;
+      recon.total = page.total;
+      recon.loaded = true;
+      recon.error = "";
+    } catch (e) {
+      recon.error = e.message;
+    } finally {
+      button.disabled = false;
+    }
+    if (current === "reconstructor") renderJobs();
+  }
+  $("jobs-more").addEventListener("click", () => loadRecon(true));
+
+  // Only unfinished requests are polled; finished ones never change.
+  async function pollRecon() {
+    if (!recon.loaded) return loadRecon();
+    const open = recon.items.filter((j) => j.status === "queued" || j.status === "processing").map((j) => j.id);
+    if (!open.length) return;
+    let fresh;
+    try { fresh = await api(`/api/reconstructor/requests/status?ids=${open.join(",")}`); } catch { return; }
+    const byId = new Map(fresh.map((j) => [j.id, j]));
+    let changed = false;
+    recon.items = recon.items.map((j) => {
+      const f = byId.get(j.id);
+      if (!f || f.status === j.status) return j;
+      changed = true;
+      reconDetail.delete(j.id); // the output may be there now
+      return f;
+    });
+    if (changed && current === "reconstructor") renderJobs();
+  }
+
+  async function refreshJobs() {
+    pollRecon();
+    try { jobs = await api("/api/jobs?tool=evaluator"); } catch { return; }
+    if (current === "evaluator") renderJobs();
+  }
+
+  async function openResult(job) {
     $("job-dialog-title").textContent = job.title || (job.tool === "evaluator" ? "Craft improvement report" : "Reconstructed text");
     $("job-dialog-meta").textContent = `${BATCH_LABELS[job.tool]} · sent ${fmt(job.createdAt)}`;
-    $("job-dialog-text").value = job.result;
+    const box = $("job-dialog-text");
+    if (job.tool !== "reconstructor") {
+      box.value = job.result;
+      $("job-dialog").showModal();
+      return;
+    }
+    box.value = "Loading…";
     $("job-dialog").showModal();
+    try {
+      const detail = await api(`/api/reconstructor/requests/${encodeURIComponent(job.id)}`);
+      box.value = detail.result || "";
+    } catch (e) {
+      box.value = e.message;
+    }
   }
   $("job-dialog-close").addEventListener("click", () => $("job-dialog").close());
 
@@ -320,11 +479,18 @@
   bindCopy($("copy"), () => $("result"));
   bindCopy($("job-dialog-copy"), () => $("job-dialog-text"));
 
-  async function submit(form, work) {
+  async function submit(form, work, busyLabel = "Working…", busyText = "Working on it…") {
     const button = form.querySelector('button[type="submit"]');
+    const label = button.textContent;
     button.disabled = true;
-    message(form, "", false);
-    try { await work(); } catch (e) { message(form, e.message, true); } finally { button.disabled = false; }
+    button.setAttribute("aria-busy", "true");
+    button.textContent = busyLabel;
+    message(form, busyText, false, true);
+    try { await work(); } catch (e) { message(form, e.message, true); } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      button.textContent = label;
+    }
   }
 
   for (const form of document.querySelectorAll(".tool-form")) {
@@ -335,16 +501,23 @@
 
       if (BATCH.has(tool)) {
         submit(form, async () => {
-          const job = await postJSON("/api/jobs", { tool, ...data });
+          const job = tool === "reconstructor"
+            ? await postJSON("/api/reconstructor/requests", data)
+            : await postJSON("/api/jobs", { tool, ...data });
           form.reset();
           for (const c of form.querySelectorAll("[data-count-for]")) c.textContent = "0 words";
-          jobs = [job, ...jobs];
+          if (tool === "reconstructor") {
+            recon.items = [job, ...recon.items];
+            recon.total += 1;
+          } else {
+            jobs = [job, ...jobs];
+          }
           renderJobs();
           refreshStatus(); // the pending count just went up
           message(form, job.queuedWhileOffline
             ? "Added to the queue. The engine is off, so it will be processed in the next batch, within 24 hours."
             : "Added to the queue. It will be processed shortly.", false);
-        });
+        }, "Adding…", "Adding your request to the queue…");
         return;
       }
 

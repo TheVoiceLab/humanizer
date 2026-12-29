@@ -12,7 +12,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, credits as credit_store, jobs, users
+from . import auth, billing, credits as credit_store, engine_status, jobs, reconstructor_store as recon, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -170,6 +170,13 @@ def app_page(_: dict = Depends(require_user)):
 def admin_page(_: dict = Depends(require_admin_page)):
     # Kept outside pages/ so the public static file server can never hand it out.
     response = FileResponse(PRIVATE_PAGES / "admin.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/admin.js", include_in_schema=False)
+def admin_script(_: dict = Depends(require_admin_page)):
+    response = FileResponse(PRIVATE_PAGES / "admin.js", media_type="text/javascript")
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -434,9 +441,8 @@ def rewrite(_: dict = Depends(api_user)):
 # ---- Workspace tools: Reconstructor and Evaluator (batch queue), Stylizer and Descriptioner (instant) ----
 
 class JobIn(BaseModel):
-    tool: Literal["reconstructor", "evaluator"]
+    tool: Literal["evaluator"]
     title: str = Field("", max_length=jobs.MAX_TITLE_CHARS)
-    text: str = Field("", max_length=jobs.MAX_FIELD_CHARS)      # Reconstructor: the text to rebuild
     before: str = Field("", max_length=jobs.MAX_FIELD_CHARS)    # Evaluator: the draft before improving
     after: str = Field("", max_length=jobs.MAX_FIELD_CHARS)     # Evaluator: the draft after improving
 
@@ -466,13 +472,22 @@ def _storage_guard(fn, *args):
 def service_status(_: dict = Depends(api_user)):
     """Is the batch service (Reconstructor, Evaluator) running right now? Requests are accepted either way."""
     s = get_settings()
+    counts = {}
     try:
-        counts = jobs.stats(s.job_data_dir)
+        counts["evaluator"] = jobs.stats(s.job_data_dir)["evaluator"]
     except jobs.StorageError:
         log.exception("Request queue storage failed")
-        counts = None  # the page then shows a dash instead of numbers
+        counts["evaluator"] = None  # the page then shows a dash instead of numbers
+    try:
+        counts["reconstructor"] = recon.stats()
+    except recon.StorageError:
+        log.exception("Reconstructor storage failed")
+        counts["reconstructor"] = None
     nxt = jobs.next_batch(datetime.now(timezone.utc), s.batch_run_time, s.batch_timezone)
-    return JSONResponse({"batchOnline": s.batch_service_online, "promiseHours": jobs.PROMISE_HOURS,
+    # Reconstructor's engine switch lives in Azure SQL (set on the System page); Evaluator still uses the setting.
+    engines = {"reconstructor": engine_status.is_online("reconstructor"), "evaluator": s.batch_service_online}
+    return JSONResponse({"batchOnline": s.batch_service_online, "engines": engines,
+                         "promiseHours": jobs.PROMISE_HOURS,
                          "nextBatch": nxt.isoformat(timespec="seconds"), "stats": counts},
                         headers={"Cache-Control": "no-store"})
 
@@ -490,14 +505,9 @@ def list_jobs(tool: str | None = None, user: dict = Depends(api_user)):
 def create_job(body: JobIn, request: Request, user: dict = Depends(api_user)):
     """Queue a batch request. Always accepted; it's processed now if the service is online, else within 24 hours."""
     _json_post(request)
-    if body.tool == "reconstructor":
-        if not body.text.strip():
-            raise HTTPException(400, "Paste the text you want reconstructed.")
-        payload = {"text": body.text.strip()}
-    else:
-        if not body.before.strip() or not body.after.strip():
-            raise HTTPException(400, "Paste both the draft before and the draft after.")
-        payload = {"before": body.before.strip(), "after": body.after.strip()}
+    if not body.before.strip() or not body.after.strip():
+        raise HTTPException(400, "Paste both the draft before and the draft after.")
+    payload = {"before": body.before.strip(), "after": body.after.strip()}
     s = get_settings()
     try:
         job = jobs.create(s.job_data_dir, user["id"], body.tool, body.title, payload, s.batch_service_online)
@@ -508,6 +518,123 @@ def create_job(body: JobIn, request: Request, user: dict = Depends(api_user)):
         log.exception("Request queue storage failed")
         raise HTTPException(503, "The request queue isn't available right now. Please try again later.")
     return JSONResponse(jobs.public_view(job), status_code=201, headers={"Cache-Control": "no-store"})
+
+
+# ---- Reconstructor requests (Azure SQL, table ReconstructorRequests) ----
+
+class ReconstructorIn(BaseModel):
+    title: str = Field("", max_length=recon.MAX_TITLE_CHARS)
+    text: str = Field("", max_length=jobs.MAX_FIELD_CHARS)
+
+
+_RECON_DOWN = "Reconstructor requests aren't available right now. Please try again in a minute."
+_NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _recon_guard(fn, *args):
+    try:
+        return fn(*args)
+    except recon.StorageError:
+        log.exception("Reconstructor storage failed")
+        raise HTTPException(503, _RECON_DOWN)
+
+
+@app.get("/api/reconstructor/requests")
+def list_reconstructor(before: int | None = None, user: dict = Depends(api_user)):
+    """One page (20) of the user's Reconstructor requests, newest first, summaries only."""
+    return JSONResponse(_recon_guard(recon.list_page, user["id"], before), headers=_NO_STORE)
+
+
+@app.get("/api/reconstructor/requests/status")
+def reconstructor_status(ids: str = "", user: dict = Depends(api_user)):
+    """Current summaries of the listed (unfinished) requests, comma-separated ids, at most 50."""
+    found = _recon_guard(recon.statuses, user["id"], [i for i in ids.split(",") if i])
+    return JSONResponse(found, headers=_NO_STORE)
+
+
+@app.get("/api/reconstructor/requests/{request_id}")
+def reconstructor_detail(request_id: str, user: dict = Depends(api_user)):
+    """One request with its input and result text."""
+    found = _recon_guard(recon.get_detail, user["id"], request_id)
+    if found is None:
+        raise HTTPException(404, "Request not found")
+    return JSONResponse(found, headers=_NO_STORE)
+
+
+@app.post("/api/reconstructor/requests", status_code=201)
+def create_reconstructor(body: ReconstructorIn, request: Request, user: dict = Depends(api_user)):
+    """Queue a Reconstructor request. Processed now if the service is online, else within 24 hours."""
+    _json_post(request)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "Paste the text you want reconstructed.")
+    try:
+        item = recon.create(user["id"], body.title, text, engine_status.is_online("reconstructor"))
+    except recon.QueueFull:
+        raise HTTPException(429, f"You already have {recon.MAX_OPEN_PER_USER} open requests. "
+                                 "Wait for some to finish before adding more.")
+    except recon.StorageError:
+        log.exception("Reconstructor storage failed")
+        raise HTTPException(503, _RECON_DOWN)
+    return JSONResponse(item, status_code=201, headers=_NO_STORE)
+
+
+# ---- Admin: System page (Reconstructor tab) ----
+
+class EngineIn(BaseModel):
+    online: bool
+
+
+@app.get("/api/admin/reconstructor")
+def admin_reconstructor(_: dict = Depends(require_admin_api)):
+    """Engine state and every user's pending Reconstructor requests, oldest first."""
+    try:
+        engine = engine_status.get("reconstructor")
+        pending = recon.pending_all()
+    except recon.StorageError:
+        log.exception("Admin Reconstructor view failed")
+        raise HTTPException(503, "Azure SQL isn't reachable right now. Try again in a minute.")
+    return JSONResponse({"engine": engine, **pending}, headers=_NO_STORE)
+
+
+class ResultIn(BaseModel):
+    result: str = Field(max_length=200_000)
+
+
+@app.get("/api/admin/reconstructor/requests/{request_id}")
+def admin_reconstructor_detail(request_id: str, _: dict = Depends(require_admin_api)):
+    """Any user's request with its input and result, for the admin to work on."""
+    found = _recon_guard(recon.admin_detail, request_id)
+    if found is None:
+        raise HTTPException(404, "Request not found")
+    return JSONResponse(found, headers=_NO_STORE)
+
+
+@app.post("/api/admin/reconstructor/requests/{request_id}/result")
+def admin_reconstructor_result(request_id: str, body: ResultIn, request: Request,
+                               user: dict = Depends(require_admin_api)):
+    """Save the admin's result and mark the request done."""
+    _json_post(request)
+    if not body.result.strip():
+        raise HTTPException(400, "Write the result before saving.")
+    found = _recon_guard(recon.set_result, request_id, body.result.strip())
+    if found is None:
+        raise HTTPException(404, "Request not found")
+    log.info("Reconstructor request %s completed by admin %s", request_id, user["id"])
+    return JSONResponse(found, headers=_NO_STORE)
+
+
+@app.post("/api/admin/reconstructor/engine")
+def admin_set_reconstructor_engine(body: EngineIn, request: Request, user: dict = Depends(require_admin_api)):
+    """Switch the Reconstructor engine on or off. Saved in Azure SQL (dbo.EngineStatus)."""
+    _json_post(request)
+    try:
+        engine = engine_status.set_online("reconstructor", body.online, user.get("email") or user["id"])
+    except engine_status.StorageError:
+        log.exception("Saving the Reconstructor engine state failed")
+        raise HTTPException(503, "Azure SQL isn't reachable right now. The engine state wasn't changed.")
+    log.info("Reconstructor engine switched %s by %s", "on" if body.online else "off", user["id"])
+    return JSONResponse(engine, headers=_NO_STORE)
 
 
 @app.post("/api/stylize")

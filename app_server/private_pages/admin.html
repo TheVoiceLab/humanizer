@@ -29,15 +29,35 @@
     </div>
   </div>
 
-  <section class="panel admin-panel">
-    <h3>Monitoring</h3>
-    <p class="hint">Nothing here yet.</p>
-  </section>
+  <!-- One tab per tool. Only Reconstructor so far; others are added as they move to Azure SQL. -->
+  <div class="app-nav admin-tabs" role="tablist" aria-label="Tools">
+    <button class="tool-tab" role="tab" id="atab-reconstructor" aria-controls="apanel-reconstructor" aria-selected="true" type="button">Reconstructor</button>
+  </div>
 
-  <section class="panel admin-panel">
-    <h3>Configuration</h3>
-    <p class="hint">Nothing here yet.</p>
+  <section class="panel admin-panel" id="apanel-reconstructor" role="tabpanel" aria-labelledby="atab-reconstructor">
+    <div class="panel-head">
+      <h3>Reconstructor</h3>
+      <button type="button" class="button secondary small" id="r-refresh">Refresh</button>
+    </div>
+
+    <div class="engine-row">
+      <dl class="status-panel engine-panel">
+        <div><dt>Engine</dt><dd id="r-engine"><span class="eng">Checking...</span></dd></div>
+        <div><dt>Last changed</dt><dd id="r-engine-changed">-</dd></div>
+      </dl>
+      <button type="button" class="button" id="r-engine-toggle" disabled>…</button>
+    </div>
+    <p class="form-msg" id="r-msg" role="alert" hidden></p>
+
+    <div class="panel-head">
+      <h3>Pending requests</h3>
+      <span class="count" id="r-count"></span>
+    </div>
+    <p class="hint" id="r-empty" hidden>No pending requests.</p>
+    <p class="hint">Click a request to see the user's input and write the result. Saving marks it done.</p>
+    <ul class="jobs" id="r-list"></ul>
   </section>
 </main>
+<script src="/admin.js"></script>
 </body>
 </html>
