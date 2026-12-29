@@ -11,29 +11,41 @@
 <script src="/theme.js"></script>
 </head>
 <body>
-<header class="topbar">
-  <h1 class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></h1>
-  <div class="user">
+<header class="app-top">
+  <a class="logo-link" href="/" aria-label="Essay Doctor home"><span class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></span></a>
+  <nav class="app-nav" aria-label="Main">
+    <a href="/app.html" aria-current="page">Dashboard</a>
+    <a href="/">Home</a>
+    <a href="/ethics">Ethics</a>
+    <a href="mailto:customer@essay.doctor">Contact</a>
+  </nav>
+  <div class="app-top-end">
     <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">☾</button>
-    <span id="user-email"></span>
-    <form class="signout" method="post" action="/logout"><button type="submit">Sign out</button></form>
+    <div class="account">
+      <button type="button" class="avatar-btn" id="account-btn" aria-label="Account" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu"><span id="avatar-initial"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></button>
+      <div class="account-menu" id="account-menu" role="menu" hidden>
+        <p class="account-email" id="user-email"></p>
+        <form class="signout" method="post" action="/logout"><button type="submit" role="menuitem">Sign out</button></form>
+      </div>
+    </div>
   </div>
 </header>
 
-<main class="ws">
-  <div class="ws-head">
-    <div>
-      <h2 class="ws-title">Your workspace</h2>
-      <p class="hint">Pick a tool. Batch tools take your request now and send the result when it's ready.</p>
-    </div>
-    <div class="credit-actions">
-      <div class="credit-panel" aria-label="Credit balance">
-        <span class="credit-label">Your credit</span>
-        <strong id="credit-balance">Loading…</strong>
-      </div>
-      <button class="button secondary small" id="credit-buy" type="button">Purchase more</button>
-    </div>
+<section class="ws-hero">
+  <div>
+    <p class="ws-kicker">Pick a tool. Batch tools take your request now and send the result when it's ready.</p>
+    <h1 class="ws-welcome" id="welcome">Welcome back!</h1>
   </div>
+  <div class="credit-actions">
+    <div class="credit-pill" aria-label="Credit balance">
+      <span class="credit-label">Credits</span>
+      <strong id="credit-balance">Loading…</strong>
+    </div>
+    <button class="button pill" id="credit-buy" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Purchase credits</button>
+  </div>
+</section>
+
+<main class="ws">
 
   <nav class="tool-grid" role="tablist" aria-label="Tools">
     <button class="tool-card" role="tab" id="tab-reconstructor" aria-controls="panel-reconstructor" data-tool="reconstructor" type="button">

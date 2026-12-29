@@ -303,8 +303,26 @@
   // ---- start ----
   fetch("/api/session")
     .then((r) => r.json())
-    .then((s) => { if (s.signedIn) $("user-email").textContent = s.email || ""; })
+    .then((s) => {
+      if (!s.signedIn) return;
+      $("user-email").textContent = s.email || "";
+      const first = (s.name || "").trim().split(/\s+/)[0];
+      if (first) $("welcome").textContent = `Welcome back, ${first}!`;
+      const initial = (first || s.email || "").charAt(0).toUpperCase();
+      if (initial) $("avatar-initial").textContent = initial;
+    })
     .catch(() => {});
+
+  // ---- account menu ----
+  const accountBtn = $("account-btn");
+  const accountMenu = $("account-menu");
+  const setAccountMenu = (open) => {
+    accountMenu.hidden = !open;
+    accountBtn.setAttribute("aria-expanded", String(open));
+  };
+  accountBtn.addEventListener("click", (e) => { e.stopPropagation(); setAccountMenu(accountMenu.hidden); });
+  document.addEventListener("click", (e) => { if (!accountMenu.hidden && !accountMenu.contains(e.target)) setAccountMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !accountMenu.hidden) { setAccountMenu(false); accountBtn.focus(); } });
 
   select(location.hash.slice(1));
   refreshStatus();

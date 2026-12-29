@@ -222,7 +222,8 @@ def session_status(request: Request):
             profile = users.get_profile(user)
         except Exception:
             log.exception("Could not read the Cosmos user profile")
-    return JSONResponse({"signedIn": True, "email": profile.get("email")}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"signedIn": True, "email": profile.get("email"), "name": profile.get("name")},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/credits")
