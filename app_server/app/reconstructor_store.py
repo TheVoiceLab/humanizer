@@ -191,6 +191,21 @@ def admin_detail(request_id: str) -> dict | None:
     return _run(work)
 
 
+def claim(request_id: str) -> bool:
+    """Worker: move a queued request to processing. False if it was already taken or isn't queued."""
+    rid = _valid_id(request_id)
+    if not rid:
+        return False
+    now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+
+    def work(cur):
+        cur.execute("UPDATE dbo.ReconstructorRequests SET Status = 'processing', StartedAt = ? "
+                    "WHERE Id = ? AND Status = 'queued'", (now, rid))
+        return cur.rowcount
+
+    return _run(work) == 1
+
+
 def set_result(request_id: str, result: str) -> dict | None:
     """Admin: save the result text and mark the request done. Returns the updated detail, or None."""
     rid = _valid_id(request_id)
