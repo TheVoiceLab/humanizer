@@ -54,12 +54,12 @@
   $("credit-dialog-close")?.addEventListener("click", () => creditDialog.close());
   for (const packageButton of document.querySelectorAll(".credit-package")) {
     packageButton.addEventListener("click", async () => {
-      const credits = Number(packageButton.dataset.credits);
       const amountCents = Number(packageButton.dataset.amountCents);
       packageButton.disabled = true;
       showCreditMessage("Opening secure checkout…");
       try {
-        const data = await postJSON("/api/credits/checkout", { credits, amountCents });
+        // Only the package amount is sent; the server decides how many credits it buys.
+        const data = await postJSON("/api/credits/checkout", { amountCents });
         if (!data.url) throw new Error("Checkout is not available yet.");
         location.href = data.url;
       } catch (e) {
@@ -67,6 +67,44 @@
         packageButton.disabled = false;
       }
     });
+  }
+
+  // Returning from Stripe Checkout: ?credits=success&session_id=cs_... or ?credits=cancelled
+  function creditNotice(text, kind) {
+    const box = $("credit-notice");
+    if (!box) return;
+    box.textContent = text;
+    box.classList.toggle("error", kind === "error");
+    box.classList.toggle("ok", kind === "ok");
+    box.hidden = !text;
+  }
+  async function handleCheckoutReturn() {
+    const params = new URLSearchParams(location.search);
+    const outcome = params.get("credits");
+    if (!outcome) return;
+    const sessionId = params.get("session_id");
+    history.replaceState(null, "", location.pathname + location.hash); // don't re-run on refresh
+    if (outcome === "cancelled") {
+      creditNotice("Checkout was cancelled. You weren't charged.", "info");
+      return;
+    }
+    if (outcome !== "success" || !sessionId) return;
+    creditNotice("Confirming your payment…", "info");
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const r = await postJSON("/api/credits/confirm", { sessionId });
+        if (typeof r.balance === "number") creditBalance.textContent = r.balance.toLocaleString();
+        if (r.pending) { await new Promise((ok) => setTimeout(ok, 2000)); continue; }
+        creditNotice(r.duplicate
+          ? "Those credits were already added to your balance."
+          : `Payment received. ${r.added.toLocaleString()} credits were added to your balance.`, "ok");
+        return;
+      } catch (e) {
+        creditNotice(e.message, "error");
+        return;
+      }
+    }
+    creditNotice("Your payment is still processing. Your credits will appear once it clears.", "info");
   }
 
   function message(form, text, isError) {
@@ -311,6 +349,7 @@
       if (first) $("welcome").textContent = `Welcome back, ${first}!`;
       const initial = (first || s.email || "").charAt(0).toUpperCase();
       if (initial) $("avatar-initial").textContent = initial;
+      $("admin-link").hidden = !s.isAdmin; // display only; the server checks admin on /admin itself
     })
     .catch(() => {});
 
@@ -329,5 +368,6 @@
   refreshStatus();
   refreshJobs();
   refreshCredits();
+  handleCheckoutReturn();
   setInterval(() => { if (!document.hidden) { refreshStatus(); refreshJobs(); refreshCredits(); } }, 30000);
 })();

@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # Membership billing. Empty = the dashboard shows the membership as a mock.
     stripe_secret_key: str = ""   # sk_test_... while testing
     stripe_price_id: str = ""     # price_... of the $1.99/month recurring price
+    # whsec_... from the Stripe webhook endpoint. Optional: credits are also added when the buyer
+    # returns from Checkout, but the webhook catches buyers who close the tab before returning.
+    stripe_webhook_secret: str = ""
     # Testing only: when nobody is signed in, the membership API acts as this customer.
     # Ignored unless the Stripe key is a test key (sk_test_/rk_test_). Leave empty in production.
     mock_customer_email: str = ""

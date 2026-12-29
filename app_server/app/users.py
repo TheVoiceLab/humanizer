@@ -64,6 +64,44 @@ def ensure_profile(identity: dict) -> dict:
     )
 
 
+def credit_purchase(uid: str, session_id: str, credits: int, amount_cents: int,
+                    payment_intent: str | None) -> bool:
+    """Record a paid credit purchase and add its credits, at most once per Checkout Session.
+
+    The purchase record lives in the same container and partition as the user's profile, so both
+    writes run as one transactional batch: either the record is created and the balance goes up,
+    or neither happens. A second call for the same session fails on the record's id and changes
+    nothing. Returns True if credits were added now, False if this session was already credited.
+    """
+    container = _container()
+    if container is None:
+        raise RuntimeError("Cosmos DB is not configured")
+    record = {
+        "id": f"purchase:{session_id}",
+        "userId": uid,
+        "type": "creditPurchase",
+        "credits": credits,
+        "amountCents": amount_cents,
+        "stripeSessionId": session_id,
+        "stripePaymentIntentId": payment_intent,
+        "createdAt": now(),
+    }
+    operations = [
+        ("create", (record,)),
+        ("patch", (uid, [{"op": "incr", "path": "/creditBalance", "value": credits}])),
+    ]
+    try:
+        container.execute_item_batch(batch_operations=operations, partition_key=uid)
+        return True
+    except exceptions.CosmosBatchOperationError as e:
+        responses = getattr(e, "operation_responses", None) or []
+        index = getattr(e, "error_index", None)
+        status = responses[index].get("statusCode") if index is not None and index < len(responses) else None
+        if index == 0 and status == 409:  # purchase record already exists: already credited
+            return False
+        raise
+
+
 def get_profile(identity: dict) -> dict:
     container = _container()
     if container is None:

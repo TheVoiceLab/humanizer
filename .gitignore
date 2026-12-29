@@ -1,5 +1,10 @@
 .env
+.env copy
+env.json
 .venv/
 __pycache__/
 *.pyc
 app_server/data/
+
+# Downloaded reference writing: belongs to its authors, never commit
+library/

@@ -12,12 +12,13 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, jobs, users
+from . import auth, billing, credits as credit_store, jobs, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
 settings = get_settings()
 PAGES = Path(__file__).resolve().parents[1] / "pages"  # app_server/pages
+PRIVATE_PAGES = Path(__file__).resolve().parents[1] / "private_pages"  # served only through guarded routes
 HOME = "/app.html"  # where signed-in users land; "/" is the intro page
 
 app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
@@ -100,6 +101,38 @@ def api_user(request: Request) -> dict:
     return user
 
 
+def is_admin(user: dict | None) -> bool:
+    """True only if the user's Cosmos record has admin > 0. Read fresh on every call, so
+    granting or removing admin takes effect at once. Fails closed if Cosmos can't be read."""
+    if not user or not user.get("id"):
+        return False
+    try:
+        level = users.get_profile(user).get("admin", 0)
+        return int(level) > 0
+    except (TypeError, ValueError):
+        return False
+    except Exception:
+        log.exception("Could not read the admin flag from Cosmos")
+        return False
+
+
+def require_admin_page(request: Request) -> dict:
+    """For admin pages: sign in first; then anyone who isn't an admin sees a plain 404,
+    so the page's existence isn't revealed."""
+    user = require_user(request)
+    if not is_admin(user):
+        raise HTTPException(404, "Not Found")
+    return user
+
+
+def require_admin_api(request: Request) -> dict:
+    """For admin JSON APIs: 401 when signed out, 404 when not an admin."""
+    user = api_user(request)
+    if not is_admin(user):
+        raise HTTPException(404, "Not Found")
+    return user
+
+
 @app.get("/", include_in_schema=False)
 def root(request: Request):
     # Signed-in visitors see this page too; nav.js turns "Try for free" into "Dashboard" for them.
@@ -131,6 +164,14 @@ def ethics_page():
 @app.get("/app.html", include_in_schema=False)
 def app_page(_: dict = Depends(require_user)):
     return FileResponse(PAGES / "app.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page(_: dict = Depends(require_admin_page)):
+    # Kept outside pages/ so the public static file server can never hand it out.
+    response = FileResponse(PRIVATE_PAGES / "admin.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/providers")
@@ -217,12 +258,18 @@ def session_status(request: Request):
     if not user:
         return JSONResponse({"signedIn": False}, headers={"Cache-Control": "no-store"})
     profile = user
+    admin = False
     if user.get("userId"):
         try:
             profile = users.get_profile(user)
+            admin = int(profile.get("admin", 0) or 0) > 0
+        except (TypeError, ValueError):
+            admin = False
         except Exception:
             log.exception("Could not read the Cosmos user profile")
-    return JSONResponse({"signedIn": True, "email": profile.get("email"), "name": profile.get("name")},
+    # isAdmin only decides whether the System link is shown; the /admin route checks again itself.
+    return JSONResponse({"signedIn": True, "email": profile.get("email"), "name": profile.get("name"),
+                         "isAdmin": admin},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -252,11 +299,75 @@ def _json_post(request: Request) -> None:
 def _stripe_call(fn, *args):
     try:
         return fn(*args)
-    except billing.BillingError as e:
+    except (billing.BillingError, credit_store.CreditError) as e:
         raise HTTPException(400, str(e))
     except stripe.StripeError as e:
         log.warning("Stripe call failed: %s", getattr(e, "code", None) or type(e).__name__)
         raise HTTPException(502, "We couldn't reach our payment provider. Please try again.")
+
+
+# ---- Credit purchases (one-time Stripe Checkout) ----
+
+class CreditCheckoutIn(BaseModel):
+    amountCents: int  # which package; the server decides the credits, the browser's count is ignored
+
+
+class CreditConfirmIn(BaseModel):
+    sessionId: str = Field(max_length=255)
+
+
+def _credits_ready() -> None:
+    if not credit_store.configured(get_settings()):
+        raise HTTPException(503, "Credit purchases aren't set up yet.")
+
+
+@app.post("/api/credits/checkout")
+def credit_checkout(body: CreditCheckoutIn, request: Request, user: dict = Depends(api_user)):
+    """Start Stripe Checkout for a credit package; returns the URL to send the browser to."""
+    _credits_ready()
+    _json_post(request)
+    url = _stripe_call(credit_store.create_checkout, get_settings(), user, body.amountCents)
+    return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/credits/confirm")
+def credit_confirm(body: CreditConfirmIn, request: Request, user: dict = Depends(api_user)):
+    """After Checkout returns: verify the payment with Stripe and add the credits (once)."""
+    _credits_ready()
+    _json_post(request)
+    try:
+        result = _stripe_call(credit_store.confirm_return, get_settings(), user, body.sessionId)
+    except HTTPException:
+        raise
+    except Exception:
+        log.exception("Could not record a credit purchase")
+        raise HTTPException(503, "Your payment went through, but we couldn't add the credits yet. "
+                                 "Please refresh in a minute; you won't be charged again.")
+    balance = None
+    try:
+        balance = int(users.get_profile(user).get("creditBalance", 0))
+    except Exception:
+        log.exception("Could not read the credit balance after a purchase")
+    return JSONResponse({**result, "balance": balance}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/stripe/webhook", include_in_schema=False)
+async def stripe_webhook(request: Request):
+    """Stripe calls this. The signature check proves the request came from Stripe."""
+    s = get_settings()
+    if not s.stripe_webhook_secret:
+        raise HTTPException(404, "Not Found")
+    payload = await request.body()  # raw bytes: the signature is computed over the exact body
+    try:
+        credit_store.handle_webhook(s, payload, request.headers.get("stripe-signature", ""))
+    except (ValueError, stripe.SignatureVerificationError):
+        raise HTTPException(400, "Invalid webhook")
+    except credit_store.CreditError as e:
+        log.warning("Ignored webhook purchase: %s", e)  # not ours or malformed; don't make Stripe retry
+    except Exception:
+        log.exception("Webhook fulfilment failed")
+        raise HTTPException(500, "Try again")  # Stripe retries; the once-only record prevents doubles
+    return JSONResponse({"received": True})
 
 
 def billing_user(request: Request) -> dict:

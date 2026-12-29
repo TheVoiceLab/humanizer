@@ -99,6 +99,18 @@
 .status-panel .eng.off::before { background: #d97706; }
 @media (max-width: 560px) { .status-panel { grid-template-columns: 1fr; } }
 
+/* Result of a credit purchase, shown under the welcome heading */
+.credit-notice { margin-top: 0.75rem; }
+.credit-notice.ok { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok-ink); }
+
+/* Admin system page: a plain single column, not the two-column workspace grid */
+.admin-ws { display: grid; grid-template-columns: 1fr; grid-template-rows: none; max-width: 1000px; margin: 0 auto; }
+.admin-ws .ws-head, .admin-ws .admin-panel { grid-column: auto; grid-row: auto; }
+.admin-panel h3 { margin: 0; font-size: 1.1rem; }
+.admin-panel .hint { margin: 0; }
+.admin-signout { margin: 0; }
+.admin-signout button { padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; cursor: pointer; }
+
 /* Earn Credit */
 .earn-credit { display: grid; gap: 0.8rem; padding: 1.15rem; border: 2px solid var(--brand); border-radius: 12px; background: var(--brand-soft); box-shadow: 0 8px 24px -18px var(--brand); }
 .earn-credit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
