@@ -102,8 +102,7 @@ def api_user(request: Request) -> dict:
 
 @app.get("/", include_in_schema=False)
 def root(request: Request):
-    if current_user(request):
-        return RedirectResponse(HOME, headers={"Cache-Control": "no-store"})
+    # Signed-in visitors see this page too; nav.js turns "Try for free" into "Dashboard" for them.
     response = FileResponse(PAGES / "home.html")
     response.headers["Cache-Control"] = "no-store"
     return response
