@@ -115,6 +115,22 @@
     box.hidden = !text;
   }
 
+  // ---- sliding highlight behind the selected tab ----
+  const tabNav = document.querySelector(".app-nav");
+  const tabIndicator = tabNav.querySelector(".tab-indicator");
+  function placeIndicator() {
+    const tab = tabNav.querySelector('.tool-tab[aria-selected="true"]');
+    if (!tab) return;
+    tabIndicator.style.width = `${tab.offsetWidth}px`;
+    tabIndicator.style.transform = `translateX(${tab.offsetLeft}px)`;
+    if (!tabNav.classList.contains("is-ready")) {
+      void tabIndicator.offsetWidth; // commit the first position so it doesn't animate in from the left
+      tabNav.classList.add("is-ready");
+    }
+  }
+  window.addEventListener("resize", placeIndicator);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeIndicator);
+
   // ---- tool switching ----
   function select(tool, focus = false) {
     if (!TOOLS.includes(tool)) tool = "reconstructor";
@@ -138,6 +154,7 @@
       $("result-title").textContent = RESULT_TITLES[tool];
       $("result").value = "";
     }
+    placeIndicator();
     history.replaceState(null, "", `#${tool}`);
   }
 
