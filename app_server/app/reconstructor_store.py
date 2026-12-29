@@ -114,23 +114,45 @@ def create(user_id: str, title: str, text: str, service_online: bool) -> dict:
     return _run(work)
 
 
-def list_page(user_id: str, before: int | None = None, limit: int = PAGE_SIZE) -> dict:
+MAX_QUERY_CHARS = 100
+MIN_QUERY_CHARS = 2
+
+
+def _like_pattern(q: str) -> str:
+    """'50% off' -> '%50[%] off%': LIKE wildcards in the user's text are matched literally."""
+    escaped = q.replace("[", "[[]").replace("%", "[%]").replace("_", "[_]")
+    return f"%{escaped}%"
+
+
+def list_page(user_id: str, before: int | None = None, limit: int = PAGE_SIZE, q: str = "") -> dict:
     """One page of this user's requests, newest first, summaries only.
 
-    Returns {items, next, total}. Pass `next` back as `before` to get the following page.
+    q filters by title (case-insensitive, substring; ignored under 2 characters). Returns
+    {items, next, total}; total counts the matches on the first page and is None on later pages.
+    Pass `next` back as `before` to get the following page.
     """
     limit = max(1, min(limit, 50))
+    q = q.strip()[:MAX_QUERY_CHARS]
+    if len(q) < MIN_QUERY_CHARS:
+        q = ""  # one character matches almost everything; treat it as no search
 
     def work(cur):
-        if before is None:
-            cur.execute(f"SELECT TOP (?) {_SUMMARY_COLS} FROM dbo.ReconstructorRequests "
-                        "WHERE UserId = ? ORDER BY Seq DESC", (limit + 1, user_id))
-        else:
-            cur.execute(f"SELECT TOP (?) {_SUMMARY_COLS} FROM dbo.ReconstructorRequests "
-                        "WHERE UserId = ? AND Seq < ? ORDER BY Seq DESC", (limit + 1, user_id, before))
+        where, args = "UserId = ?", [user_id]
+        if q:
+            where += " AND Title LIKE ?"
+            args.append(_like_pattern(q))
+        count_args = tuple(args)
+        if before is not None:
+            where += " AND Seq < ?"
+            args.append(before)
+        cur.execute(f"SELECT TOP (?) {_SUMMARY_COLS} FROM dbo.ReconstructorRequests "
+                    f"WHERE {where} ORDER BY Seq DESC", (limit + 1, *args))
         rows = cur.fetchall()
-        cur.execute("SELECT COUNT(*) FROM dbo.ReconstructorRequests WHERE UserId = ?", (user_id,))
-        total = cur.fetchone()[0]
+        total = None  # Load more pages skip the count; the browser keeps the first page's total
+        if before is None:
+            cur.execute("SELECT COUNT(*) FROM dbo.ReconstructorRequests WHERE UserId = ?"
+                        + (" AND Title LIKE ?" if q else ""), count_args)
+            total = cur.fetchone()[0]
         items = [_summary(r) for r in rows[:limit]]
         return {"items": items, "next": items[-1]["cursor"] if len(rows) > limit else None, "total": total}
 

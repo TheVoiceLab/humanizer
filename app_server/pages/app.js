@@ -13,7 +13,7 @@
   let stats = null;       // {reconstructor: {completed, pending}, evaluator: {...}}
   let jobs = [];          // Evaluator requests (local queue)
   // Reconstructor requests (Azure SQL): paged summaries; results are fetched when opened.
-  const recon = { items: [], next: null, total: 0, loaded: false, error: "" };
+  const recon = { items: [], next: null, total: 0, loaded: false, error: "", q: "", seq: 0 };
 
   // ---- helpers ----
   async function api(path, options = {}) {
@@ -252,6 +252,11 @@
     const total = isRecon ? recon.total : mine.length;
     $("requests-count").textContent = total ? `${total}` : "";
     $("requests-empty").hidden = mine.length > 0 || (isRecon && (!recon.loaded || !!recon.error));
+    $("requests-empty").textContent = isRecon && recon.q
+      ? `No requests with "${recon.q}" in the title.`
+      : "No requests yet. Submit one and it shows up here.";
+    // Search shows once there is something to search, and stays while a search is active.
+    $("jobs-search-wrap").hidden = !(isRecon && (recon.q || recon.total > 0));
     $("jobs-more").hidden = !(isRecon && recon.next);
     $("jobs-error").hidden = !(isRecon && recon.error);
     $("jobs-error").textContent = isRecon ? recon.error : "";
@@ -374,21 +379,41 @@
   async function loadRecon(more = false) {
     const button = $("jobs-more");
     button.disabled = true;
+    const ticket = ++recon.seq; // a newer search makes this response stale
+    const params = new URLSearchParams();
+    if (more && recon.next) params.set("before", recon.next);
+    if (recon.q) params.set("q", recon.q);
     try {
-      const page = await api(`/api/reconstructor/requests${more && recon.next ? `?before=${recon.next}` : ""}`);
+      const query = params.toString();
+      const page = await api(`/api/reconstructor/requests${query ? `?${query}` : ""}`);
+      if (ticket !== recon.seq) return;
       recon.items = more ? [...recon.items, ...page.items] : page.items;
       recon.next = page.next;
-      recon.total = page.total;
+      if (typeof page.total === "number") recon.total = page.total; // Load more pages don't count
       recon.loaded = true;
       recon.error = "";
     } catch (e) {
+      if (ticket !== recon.seq) return;
       recon.error = e.message;
     } finally {
-      button.disabled = false;
+      if (ticket === recon.seq) button.disabled = false;
     }
     if (current === "reconstructor") renderJobs();
   }
   $("jobs-more").addEventListener("click", () => loadRecon(true));
+
+  let searchTimer = null;
+  $("jobs-search").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const typed = e.target.value.trim();
+      const q = typed.length >= 2 ? typed : ""; // 1 character: show the full list, no search query
+      if (q === recon.q) return;
+      recon.q = q;
+      $("jobs-scroll").scrollTop = 0;
+      loadRecon();
+    }, 300);
+  });
 
   // Only unfinished requests are polled; finished ones never change.
   async function pollRecon() {
@@ -507,8 +532,15 @@
           form.reset();
           for (const c of form.querySelectorAll("[data-count-for]")) c.textContent = "0 words";
           if (tool === "reconstructor") {
-            recon.items = [job, ...recon.items];
-            recon.total += 1;
+            if (recon.q) {
+              // Clear the search so the new request is visible at the top.
+              recon.q = "";
+              $("jobs-search").value = "";
+              loadRecon();
+            } else {
+              recon.items = [job, ...recon.items];
+              recon.total += 1;
+            }
           } else {
             jobs = [job, ...jobs];
           }

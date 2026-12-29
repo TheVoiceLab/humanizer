@@ -223,10 +223,16 @@
         <h3 id="requests-title">Your requests</h3>
         <span class="count" id="requests-count"></span>
       </div>
+      <label class="jobs-search" id="jobs-search-wrap" hidden>
+        <span class="sr-only">Search your requests by title</span>
+        <input class="in" type="search" id="jobs-search" maxlength="100" autocomplete="off" placeholder="Search by title…">
+      </label>
       <p class="hint" id="requests-empty" hidden>No requests yet. Submit one and it shows up here.</p>
-      <ul class="jobs" id="jobs"></ul>
+      <div class="jobs-scroll" id="jobs-scroll">
+        <ul class="jobs" id="jobs"></ul>
+        <button type="button" class="button secondary small" id="jobs-more" hidden>Load more</button>
+      </div>
       <p class="form-msg error" id="jobs-error" hidden></p>
-      <button type="button" class="button secondary small" id="jobs-more" hidden>Load more</button>
     </section>
   </div>
 </main>

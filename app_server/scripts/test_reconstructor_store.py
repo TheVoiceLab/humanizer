@@ -27,6 +27,20 @@ try:
     assert len(page2["items"]) == 5 and page2["next"] is None
     assert page2["items"][-1]["id"] == first["id"]
 
+    # Title search: substring, case-insensitive, paged, and wildcards are literal.
+    hits = recon.list_page(user, q="R1")  # r1, r10..r19
+    assert hits["total"] == 11 and [i["title"] for i in hits["items"]][:2] == ["r19", "r18"], hits["total"]
+    assert recon.list_page(user, q="FIRST")["total"] == 1
+    assert recon.list_page(user, q="r%")["total"] == 0 and recon.list_page(user, q="r_")["total"] == 0
+    assert recon.list_page(user, q="x")["total"] == 25, "1 character is ignored (no search)"
+    small = recon.list_page(user, limit=5, q="r1")  # 11 matches
+    assert small["total"] == 11 and len(small["items"]) == 5 and small["next"]
+    rest = recon.list_page(user, before=small["next"], limit=50, q="r1")
+    assert len(rest["items"]) == 6 and rest["next"] is None
+    assert rest["total"] is None, "Load more pages skip the count query"
+    assert page2["total"] is None
+    assert recon.list_page("someone-else", q="r")["total"] == 0
+
     try:
         recon.create(user, "26th", "x", service_online=True)
         raise AssertionError("cap of 25 open requests not enforced")

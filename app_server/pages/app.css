@@ -160,6 +160,14 @@
 .status.failed { background: var(--error-bg); color: var(--error); }
 .job .button { justify-self: start; }
 
+/* Long request lists scroll inside the panel; Load more sits at the end of the scroll area */
+.jobs-scroll { display: grid; gap: 0.7rem; max-height: min(70vh, 48rem); overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
+.jobs-scroll:not(:has(.job)):has(#jobs-more[hidden]) { display: none; }
+.jobs-scroll #jobs-more { justify-self: center; }
+.jobs-search { display: block; }
+.jobs-search[hidden] { display: none; }
+.jobs-search input { width: 100%; }
+
 /* Click a request to unfold its input and output */
 .job:has(.job-fold) { padding: 0; }
 .job-fold > summary { display: grid; gap: 0.45rem; padding: 0.85rem 1rem 0.85rem 2.2rem; position: relative; list-style: none; cursor: pointer; border-radius: 12px; }
