@@ -42,6 +42,24 @@
     return node;
   };
 
+  // Copy a textarea's text; shows "Copied" for a moment, or "Copy failed" if the browser refuses.
+  function copyButton(source) {
+    const button = el("button", "button secondary small", "Copy");
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      let ok = true;
+      try {
+        await navigator.clipboard.writeText(source.value);
+      } catch {
+        source.select(); // fallback for browsers that block the clipboard API
+        ok = document.execCommand("copy");
+      }
+      button.textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(() => { button.textContent = "Copy"; }, 1500);
+    });
+    return button;
+  }
+
   let pendingTotal = 0;
   function setCount(n) {
     pendingTotal = n;
@@ -65,6 +83,7 @@
     const input = el("textarea");
     input.readOnly = true;
     input.value = detail.input || "";
+    if (input.value) inputHead.append(copyButton(input));
     inputWrap.append(inputHead, input);
 
     const resultWrap = el("div", "fold-block");
