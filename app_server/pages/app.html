@@ -10,21 +10,32 @@
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
 </head>
-<body>
+<body class="app-page">
 <header class="app-top">
   <a class="logo-link" href="/" aria-label="Essay Doctor home"><span class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></span></a>
-  <nav class="app-nav" aria-label="Main">
-    <a href="/app.html" aria-current="page">Dashboard</a>
-    <a href="/">Home</a>
-    <a href="/ethics">Ethics</a>
-    <a href="mailto:customer@essay.doctor">Contact</a>
-  </nav>
+  <div class="app-nav" role="tablist" aria-label="Tools">
+    <button class="tool-tab" role="tab" id="tab-reconstructor" aria-controls="panel-reconstructor" data-tool="reconstructor" type="button">Reconstructor</button>
+    <button class="tool-tab" role="tab" id="tab-stylizer" aria-controls="panel-stylizer" data-tool="stylizer" type="button">Stylizer</button>
+    <button class="tool-tab" role="tab" id="tab-descriptioner" aria-controls="panel-descriptioner" data-tool="descriptioner" type="button">Descriptioner</button>
+    <button class="tool-tab" role="tab" id="tab-evaluator" aria-controls="panel-evaluator" data-tool="evaluator" type="button">Evaluator</button>
+    <button class="tool-tab" role="tab" id="tab-earn-credit" aria-controls="panel-earn-credit" data-tool="earn-credit" type="button">Earn Credit</button>
+  </div>
   <div class="app-top-end">
-    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">☾</button>
+    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">&#9790;</button>
+    <button type="button" class="credit-pill" id="credit-buy" title="Purchase credits">
+      <svg class="credit-coin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+      <span class="sr-only">Credits:</span><strong id="credit-balance">&hellip;</strong>
+      <span class="credit-plus" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="sr-only">Purchase more</span>
+    </button>
     <div class="account">
       <button type="button" class="avatar-btn" id="account-btn" aria-label="Account" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu"><span id="avatar-initial"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></button>
       <div class="account-menu" id="account-menu" role="menu" hidden>
         <p class="account-email" id="user-email"></p>
+        <a href="/" role="menuitem">Home</a>
+        <a href="/ethics" role="menuitem">Ethics</a>
+        <a href="mailto:customer@essay.doctor" role="menuitem">Contact</a>
+        <div class="menu-sep" role="separator"></div>
         <form class="signout" method="post" action="/logout"><button type="submit" role="menuitem">Sign out</button></form>
       </div>
     </div>
@@ -32,54 +43,16 @@
 </header>
 
 <section class="ws-hero">
-  <div>
-    <p class="ws-kicker">Pick a tool. Batch tools take your request now and send the result when it's ready.</p>
-    <h1 class="ws-welcome" id="welcome">Welcome back!</h1>
-  </div>
-  <div class="credit-actions">
-    <div class="credit-pill" aria-label="Credit balance">
-      <span class="credit-label">Credits</span>
-      <strong id="credit-balance">Loading…</strong>
-    </div>
-    <button class="button pill" id="credit-buy" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Purchase credits</button>
-  </div>
+  <p class="ws-kicker">Pick a tool above. Batch tools take your request now and send the result when it's ready.</p>
+  <h1 class="ws-welcome" id="welcome">Welcome back!</h1>
 </section>
 
 <main class="ws">
-
-  <nav class="tool-grid" role="tablist" aria-label="Tools">
-    <button class="tool-card" role="tab" id="tab-reconstructor" aria-controls="panel-reconstructor" data-tool="reconstructor" type="button">
-      <span class="tool-badge batch">Batch</span>
-      <strong>Reconstructor</strong>
-      <span>Totally rebuilds writing that is 100% AI-generated. Optional.</span>
-    </button>
-    <button class="tool-card" role="tab" id="tab-stylizer" aria-controls="panel-stylizer" data-tool="stylizer" type="button">
-      <span class="tool-badge instant">Instant</span>
-      <strong>Stylizer</strong>
-      <span>Humanizes further with sentence and vocabulary style.</span>
-    </button>
-    <button class="tool-card" role="tab" id="tab-descriptioner" aria-controls="panel-descriptioner" data-tool="descriptioner" type="button">
-      <span class="tool-badge instant">Instant</span>
-      <strong>Descriptioner</strong>
-      <span>Writes human-style descriptions of scenes, characters and more.</span>
-    </button>
-    <button class="tool-card" role="tab" id="tab-evaluator" aria-controls="panel-evaluator" data-tool="evaluator" type="button">
-      <span class="tool-badge batch">Batch</span>
-      <strong>Evaluator</strong>
-      <span>Compares before and after and reports how the craft improved.</span>
-    </button>
-    <button class="tool-card" role="tab" id="tab-earn-credit" aria-controls="panel-earn-credit" data-tool="earn-credit" type="button">
-      <span class="tool-badge instant">Credit back</span>
-      <strong>Earn Credit</strong>
-      <span>Upload a screenshot of our result's performance from any major AI detector. We give the credit back so you can keep using Essay.Doctor for free forever.</span>
-    </button>
-  </nav>
-
   <div class="bench">
     <section class="panel">
       <!-- Reconstructor -->
       <form id="panel-reconstructor" class="tool-form" role="tabpanel" aria-labelledby="tab-reconstructor" data-tool="reconstructor" hidden>
-        <h3>Reconstructor</h3>
+        <div class="tool-head"><h3>Reconstructor</h3><span class="tool-badge batch">Batch</span></div>
         <details class="batch-info" open>
           <summary>About Reconstructor and queue status</summary>
           <div class="batch-info-body">
@@ -108,7 +81,7 @@
 
       <!-- Stylizer -->
       <form id="panel-stylizer" class="tool-form" role="tabpanel" aria-labelledby="tab-stylizer" data-tool="stylizer" hidden>
-        <h3>Stylizer</h3>
+        <div class="tool-head"><h3>Stylizer</h3><span class="tool-badge instant">Instant</span></div>
         <p class="hint">Takes text that's already readable and adds the style that makes it feel written by a person.</p>
         <label class="field">
           <span class="field-row"><span>Your text</span><span class="count" data-count-for="s-text">0 words</span></span>
@@ -141,7 +114,7 @@
 
       <!-- Descriptioner -->
       <form id="panel-descriptioner" class="tool-form" role="tabpanel" aria-labelledby="tab-descriptioner" data-tool="descriptioner" hidden>
-        <h3>Descriptioner</h3>
+        <div class="tool-head"><h3>Descriptioner</h3><span class="tool-badge instant">Instant</span></div>
         <p class="hint">Describe what you need and get vivid, human-style writing for it.</p>
         <div class="field-pair">
           <label class="field">
@@ -176,7 +149,8 @@
 
       <!-- Evaluator -->
       <form id="panel-evaluator" class="tool-form" role="tabpanel" aria-labelledby="tab-evaluator" data-tool="evaluator" hidden>
-        <h3>Evaluator</h3>
+        <div class="tool-head"><h3>Evaluator</h3><span class="tool-badge batch">Batch</span></div>
+        <p class="hint">Compares before and after and reports how the craft improved.</p>
         <details class="batch-info" open>
           <summary>Engine and queue status</summary>
           <div class="batch-info-body">

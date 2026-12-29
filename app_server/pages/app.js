@@ -80,11 +80,12 @@
   function select(tool, focus = false) {
     if (!TOOLS.includes(tool)) tool = "reconstructor";
     current = tool;
-    for (const card of document.querySelectorAll(".tool-card")) {
+    for (const card of document.querySelectorAll(".tool-tab")) {
       const on = card.dataset.tool === tool;
       card.setAttribute("aria-selected", String(on));
       card.tabIndex = on ? 0 : -1;
       if (on && focus) card.focus();
+      if (on && card.parentElement.scrollWidth > card.parentElement.clientWidth) card.scrollIntoView({ block: "nearest", inline: "center" });
     }
     for (const form of document.querySelectorAll(".tool-form")) form.hidden = form.dataset.tool !== tool;
     const batch = BATCH.has(tool);
@@ -101,7 +102,7 @@
     history.replaceState(null, "", `#${tool}`);
   }
 
-  for (const card of document.querySelectorAll(".tool-card")) {
+  for (const card of document.querySelectorAll(".tool-tab")) {
     card.addEventListener("click", () => select(card.dataset.tool));
     card.addEventListener("keydown", (e) => {
       const i = TOOLS.indexOf(card.dataset.tool);
