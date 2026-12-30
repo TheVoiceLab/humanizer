@@ -121,7 +121,7 @@
         <h2 id="traits-title">Draft characteristics</h2>
         <div class="head-actions">
           <span class="hint" id="traits-scope">Whole draft</span>
-          <button type="button" class="fold-btn" aria-expanded="true" aria-controls="traits-body" aria-label="Fold Draft characteristics"></button>
+          <button type="button" class="fold-btn" data-fold-default="folded" aria-expanded="false" aria-controls="traits-body" aria-label="Fold Draft characteristics"></button>
         </div>
       </div>
       <div class="panel-body" id="traits-body">
@@ -142,15 +142,15 @@
         <label class="field tool-picker">
           <span>Tool</span>
           <select class="in" id="tool-select">
-            <option value="human">Human Voice Tool: reduce AI traits</option>
-            <option value="style">Style Tool: write like a target story or competition</option>
-            <option value="describe">Description Tool: human-written scene, character, setting…</option>
+            <option value="human">Human Voice Tool: remove AI traits</option>
+            <option value="style" disabled>Style Tool: Learn from the masters (coming soon)</option>
+            <option value="describe" disabled>Description Tool: human written descriptions (coming soon)</option>
           </select>
         </label>
 
         <!-- Human Voice Tool -->
         <div class="tool-pane" id="p-human" data-tool="human">
-          <p class="hint">Reduces the patterns AI detectors look for, while keeping your meaning.</p>
+          <p class="hint">Removes the patterns AI detectors look for, while keeping your meaning.</p>
           <fieldset class="choice-row">
             <legend>Strength</legend>
             <label class="choice"><input type="radio" name="human-level" value="light"><span><strong>Light</strong><small>Word choice only</small></span></label>
