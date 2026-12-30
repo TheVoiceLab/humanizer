@@ -16,6 +16,7 @@ user = f"test-{uuid.uuid4().hex[:8]}"
 try:
     first = recon.create(user, "first", "one two three", service_online=False)
     assert first["status"] == "queued" and first["words"] == 3 and first["queuedWhileOffline"], first
+    assert first["updatedAt"] == first["createdAt"], "a new row's last update equals its creation time"
     for i in range(24):
         recon.create(user, f"r{i}", "word " * (i + 1), service_online=True)
 
@@ -49,15 +50,25 @@ try:
 
     detail = recon.get_detail(user, first["id"])
     assert detail["input"] == "one two three" and detail["result"] is None
+    assert detail["updatedAt"] == detail["createdAt"]
+    import time
+    time.sleep(1.1)  # timestamps are whole seconds
+    assert recon.claim(first["id"])
+    claimed = recon.get_detail(user, first["id"])
+    assert claimed["status"] == "processing" and claimed["updatedAt"] > claimed["createdAt"], claimed
+    time.sleep(1.1)
+    finished = recon.set_result(first["id"], "out")
+    assert finished["status"] == "done" and finished["updatedAt"] > claimed["updatedAt"], finished
     assert recon.get_detail("someone-else", first["id"]) is None
     assert recon.get_detail(user, "not-a-uuid") is None
 
     st = recon.statuses(user, [first["id"], "junk"])
-    assert len(st) == 1 and st[0]["status"] == "queued"
+    assert len(st) == 1 and st[0]["status"] == "done" and st[0]["updatedAt"] == finished["updatedAt"]
     assert recon.statuses("someone-else", [first["id"]]) == []
 
     s = recon.stats()
-    assert s["pending"] >= 25, s
-    print("OK: create, paging, cap, detail, ownership, status polling, stats")
+    assert s["pending"] >= 24, s
+    print("OK: create, paging, cap, detail, ownership, status polling, stats, "
+          "updatedAt = createdAt at first and moves on each status change")
 finally:
     recon._run(lambda cur: cur.execute("DELETE FROM dbo.ReconstructorRequests WHERE UserId = ?", (user,)))

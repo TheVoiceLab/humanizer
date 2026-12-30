@@ -276,8 +276,9 @@ async def run() -> int:
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
 
-    await asyncio.to_thread(engine_status.set_online, "reconstructor", True, RUNNER_NAME)
-    print("Engine on.", flush=True)
+    # This runner is one engine: count it in while it runs, and out again when it stops.
+    state = await asyncio.to_thread(engine_status.connect, "reconstructor", RUNNER_NAME)
+    print(f"Engine connected. Engines running: {state['engines']}.", flush=True)
     done = failed = 0
     try:
         print(f"Connecting to {SERVER_URL} …", flush=True)
@@ -298,8 +299,12 @@ async def run() -> int:
                 print(limits.summary(), flush=True)
                 done, failed = await process(session, tool, arg, limits)
     finally:
-        await asyncio.to_thread(engine_status.set_online, "reconstructor", False, RUNNER_NAME)
-        print(f"Engine off. {done} done, {failed} failed.", flush=True)
+        try:
+            state = await asyncio.to_thread(engine_status.disconnect, "reconstructor", RUNNER_NAME)
+            left = f"Engines running: {state['engines']}."
+        except Exception as exc:  # still report the results; an admin can reset the count
+            left = f"Could not record the disconnect ({type(exc).__name__}); reset the count on the System page."
+        print(f"Engine disconnected. {left} {done} done, {failed} failed.", flush=True)
     return 1 if failed else 0
 
 

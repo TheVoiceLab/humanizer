@@ -18,21 +18,20 @@
     box.hidden = !text;
   }
 
-  let online = null;
-  const toggle = $("r-engine-toggle");
+  // Engines connect (+1) and disconnect (-1) themselves; the admin can only reset a stale count to 0.
+  const resetBtn = $("r-engine-reset");
 
   function paintEngine(engine) {
-    online = engine.online;
+    const count = Number(engine.engines) || 0;
     const label = document.createElement("span");
-    label.className = `eng ${online ? "on" : "off"}`;
-    label.textContent = online ? "On" : "Off";
+    label.className = `eng ${count > 0 ? "on" : "off"}`;
+    label.textContent = String(count);
     $("r-engine").replaceChildren(label);
     $("r-engine-changed").textContent = engine.updatedAt
       ? `${fmt(engine.updatedAt)}${engine.updatedBy ? ` by ${engine.updatedBy}` : ""}`
-      : "Never (using the default setting)";
-    toggle.textContent = online ? "Turn engine off" : "Turn engine on";
-    toggle.classList.toggle("secondary", online);
-    toggle.disabled = false;
+      : "Never";
+    resetBtn.textContent = "Reset to 0";
+    resetBtn.disabled = count === 0;
   }
 
   const el = (tag, className, text) => {
@@ -145,7 +144,8 @@
       const badge = el("span", `status ${item.status}`, item.status);
       top.append(el("span", "job-title", item.title || "Untitled request"), badge);
       const meta = el("div", "job-meta",
-        `${item.userId} · ${item.words.toLocaleString()} words · sent ${fmt(item.createdAt)} · expected by ${fmt(item.expectedBy)}`);
+        `${item.userId} · ${item.words.toLocaleString()} words · created ${fmt(item.createdAt)}`
+        + (item.updatedAt ? ` · updated ${fmt(item.updatedAt)}` : ""));
       summary.append(top, meta);
       const body = el("div", "fold-body");
       fold.append(summary, body);
@@ -173,22 +173,21 @@
     }
   }
 
-  toggle.addEventListener("click", async () => {
-    if (online === null) return;
-    const next = !online;
-    toggle.disabled = true;
-    toggle.textContent = next ? "Turning on…" : "Turning off…";
+  resetBtn.addEventListener("click", async () => {
+    if (!confirm("Set the number of Reconstructor engines to 0? Only do this if no engine is really running.")) return;
+    resetBtn.disabled = true;
+    resetBtn.textContent = "Resetting…";
     msg("");
     try {
-      const engine = await api("/api/admin/reconstructor/engine", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ online: next }),
+      const engine = await api("/api/admin/reconstructor/engine/reset", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
       });
       paintEngine(engine);
-      msg(`Reconstructor engine is now ${engine.online ? "on" : "off"}.`);
+      msg("Number of Reconstructor engines reset to 0.");
     } catch (e) {
       msg(e.message, true);
-      toggle.disabled = false;
-      toggle.textContent = online ? "Turn engine off" : "Turn engine on";
+      resetBtn.disabled = false;
+      resetBtn.textContent = "Reset to 0";
     }
   });
 

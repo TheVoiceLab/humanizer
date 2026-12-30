@@ -42,10 +42,11 @@
 
     <div class="engine-row">
       <dl class="status-panel engine-panel">
-        <div><dt>Engine</dt><dd id="r-engine"><span class="eng">Checking...</span></dd></div>
+        <div><dt>Number of engines</dt><dd id="r-engine"><span class="eng">Checking...</span></dd></div>
         <div><dt>Last changed</dt><dd id="r-engine-changed">-</dd></div>
       </dl>
-      <button type="button" class="button" id="r-engine-toggle" disabled>…</button>
+      <button type="button" class="button secondary" id="r-engine-reset" disabled
+              title="Use this if an engine crashed without disconnecting">Reset to 0</button>
     </div>
     <p class="form-msg" id="r-msg" role="alert" hidden></p>
 

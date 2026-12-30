@@ -166,6 +166,24 @@
 .jobs-scroll #jobs-more { justify-self: center; }
 .jobs-tools { display: grid; gap: 0.6rem; }
 .jobs-tools[hidden] { display: none; }
+/* Status filter: All / Queued / Processing / Completed */
+.jobs-filter { display: inline-flex; flex-wrap: wrap; justify-self: start; gap: 0.15rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+.filter-chip { padding: 0.32rem 0.85rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.filter-chip:hover { color: var(--ink); background: var(--hover); }
+.filter-chip[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+.filter-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .filter-chip { transition: none; } }
+.tool-rate { margin: 0; }
+/* Reconstructor: engines connected (same dot style as the status panel) */
+.engine-count { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; margin: 0; font-size: 0.9rem; }
+.engine-count .eng { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; }
+.engine-count .eng::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
+.engine-count .eng.on { color: var(--ok-ink); }
+.engine-count .eng.on::before { background: #16a34a; box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.2); }
+.engine-count .eng.off { color: var(--warn-ink); }
+.engine-count .eng.off::before { background: #d97706; }
+.engine-count .engine-note { color: var(--muted); }
+.tool-rate strong { color: var(--ink); }
 .jobs-search { display: block; }
 .jobs-search input { width: 100%; }
 

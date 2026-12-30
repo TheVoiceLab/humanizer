@@ -1,6 +1,6 @@
-"""Smoke test for the engine switch and the admin pending list, against the configured Azure SQL database.
+"""Smoke test for the engine count and the admin pending list, against the configured Azure SQL database.
 
-Restores the Reconstructor engine to its original state and deletes its test rows. Run from app_server/:
+Restores the Reconstructor engine count to its original value and deletes its test rows. Run from app_server/:
     python scripts/test_engine_status.py
 """
 import sys
@@ -16,11 +16,16 @@ from app import engine_status, main, reconstructor_store as recon  # noqa: E402
 before = engine_status.get("reconstructor")
 user = f"test-{uuid.uuid4().hex[:8]}"
 try:
-    on = engine_status.set_online("reconstructor", True, "smoke-test")
-    assert on["online"] is True and on["updatedBy"] == "smoke-test" and on["updatedAt"], on
+    zero = engine_status.reset("reconstructor", "smoke-test")
+    assert zero["engines"] == 0 and zero["online"] is False, zero
+    assert engine_status.connect("reconstructor", "smoke-test")["engines"] == 1
+    two = engine_status.connect("reconstructor", "smoke-test")
+    assert two["engines"] == 2 and two["online"] is True and two["updatedBy"] == "smoke-test", two
     assert engine_status.is_online("reconstructor") is True
-    off = engine_status.set_online("reconstructor", False, "smoke-test")
-    assert off["online"] is False, off
+    assert engine_status.disconnect("reconstructor", "smoke-test")["engines"] == 1
+    assert engine_status.disconnect("reconstructor", "smoke-test")["engines"] == 0
+    assert engine_status.disconnect("reconstructor", "smoke-test")["engines"] == 0, "never below 0"
+    assert engine_status.is_online("reconstructor") is False
 
     a = recon.create(user, "a", "one", service_online=False)
     b = recon.create(user, "b", "two", service_online=False)
@@ -41,14 +46,17 @@ try:
     assert recon.set_result(str(uuid.uuid4()), "x") is None and recon.admin_detail("bad") is None
 
     client = TestClient(main.app)
-    for method, path in [("get", "/api/admin/reconstructor"), ("post", "/api/admin/reconstructor/engine"),
+    for method, path in [("get", "/api/admin/reconstructor"), ("post", "/api/admin/reconstructor/engine/reset"),
                          ("get", f"/api/admin/reconstructor/requests/{a['id']}"),
                          ("post", f"/api/admin/reconstructor/requests/{a['id']}/result"),
                          ("get", "/admin.js"), ("get", "/admin")]:
         r = getattr(client, method)(path, follow_redirects=False)
         assert r.status_code in (401, 302, 303, 307), (path, r.status_code)
-    print("OK: engine on/off saved, pending list oldest-first, admin detail + save result, "
-          "user sees input and output, admin routes guarded")
+    print("OK: engine count connect/disconnect/reset (never below 0), pending list oldest-first, "
+          "admin detail + save result, user sees input and output, admin routes guarded")
 finally:
-    engine_status.set_online("reconstructor", before["online"], before["updatedBy"] or "smoke-test")
+    # Put the engine count back to what it was before the test.
+    engine_status.reset("reconstructor", "smoke-test")
+    for _ in range(before["engines"]):
+        engine_status.connect("reconstructor", before["updatedBy"] or "smoke-test")
     recon._run(lambda cur: cur.execute("DELETE FROM dbo.ReconstructorRequests WHERE UserId = ?", (user,)))

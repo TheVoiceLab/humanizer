@@ -47,9 +47,20 @@ BEGIN
         INCLUDE (Status);
     CREATE INDEX IX_ReconstructorRequests_Status ON dbo.ReconstructorRequests (Status, CreatedAt);
 END
+-- UpdatedAt: when the row last changed. Starts equal to CreatedAt; every status change sets it.
+-- Added to tables made before it existed: old rows get their latest known time (finished, started, created).
+IF COL_LENGTH('dbo.ReconstructorRequests', 'UpdatedAt') IS NULL
+BEGIN
+    ALTER TABLE dbo.ReconstructorRequests
+        ADD UpdatedAt datetime2(0) NOT NULL
+            CONSTRAINT DF_ReconstructorRequests_UpdatedAt DEFAULT SYSUTCDATETIME();
+    EXEC('UPDATE dbo.ReconstructorRequests SET UpdatedAt = COALESCE(FinishedAt, StartedAt, CreatedAt)');
+END
 """
 
-_SUMMARY_COLS = "Seq, Id, Title, WordCount, Status, ErrorMessage, QueuedWhileOffline, CreatedAt, ExpectedBy, FinishedAt"
+_SUMMARY_COLS = ("Seq, Id, Title, WordCount, Status, ErrorMessage, QueuedWhileOffline, CreatedAt, ExpectedBy, "
+                 "FinishedAt, UpdatedAt")
+_N = len(_SUMMARY_COLS.split(","))  # extra columns selected after the summary start at row[_N]
 
 class QueueFull(Exception):
     """The user already has the maximum number of open requests."""
@@ -67,7 +78,7 @@ def _utc(dt: datetime | None) -> str | None:
 
 
 def _summary(row) -> dict:
-    seq, rid, title, words, status, error, offline, created, expected, finished = row
+    seq, rid, title, words, status, error, offline, created, expected, finished, updated = row
     return {
         "id": str(rid).lower(),
         "tool": "reconstructor",
@@ -79,6 +90,7 @@ def _summary(row) -> dict:
         "createdAt": _utc(created),
         "expectedBy": _utc(expected),
         "finishedAt": _utc(finished),
+        "updatedAt": _utc(updated),
         "cursor": seq,
     }
 
@@ -104,11 +116,11 @@ def create(user_id: str, title: str, text: str, service_online: bool) -> dict:
             raise QueueFull
         cur.execute(
             "INSERT INTO dbo.ReconstructorRequests "
-            "(Id, UserId, Title, InputText, WordCount, Status, QueuedWhileOffline, CreatedAt, ExpectedBy) "
+            "(Id, UserId, Title, InputText, WordCount, Status, QueuedWhileOffline, CreatedAt, ExpectedBy, UpdatedAt) "
             f"OUTPUT {', '.join('INSERTED.' + c.strip() for c in _SUMMARY_COLS.split(','))} "
-            "VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)",
             (rid, user_id, title, text, len(text.split()), not service_online,
-             now, now + timedelta(hours=PROMISE_HOURS)))
+             now, now + timedelta(hours=PROMISE_HOURS), now))  # last update = creation time at first
         return _summary(cur.fetchone())
 
     return _run(work)
@@ -124,8 +136,8 @@ def _like_pattern(q: str) -> str:
     return f"%{escaped}%"
 
 
-# List filters: "queued" is everything still waiting (queued or being processed), "completed" is done.
-STATUS_FILTERS = {"queued": OPEN_STATUSES, "completed": ("done",)}
+# List filters: one per stage of the queue.
+STATUS_FILTERS = {"queued": ("queued",), "processing": ("processing",), "completed": ("done",)}
 
 
 def list_page(user_id: str, before: int | None = None, limit: int = PAGE_SIZE, q: str = "",
@@ -133,7 +145,7 @@ def list_page(user_id: str, before: int | None = None, limit: int = PAGE_SIZE, q
     """One page of this user's requests, newest first, summaries only.
 
     q filters by title (case-insensitive, substring; ignored under 2 characters). status is "" (all),
-    "queued" or "completed" (see STATUS_FILTERS). Returns {items, next, total}; total counts the
+    "queued", "processing" or "completed" (see STATUS_FILTERS). Returns {items, next, total}; total counts the
     matches on the first page and is None on later pages. Pass `next` back as `before` to get the
     following page.
     """
@@ -195,9 +207,9 @@ def get_detail(user_id: str, request_id: str) -> dict | None:
         row = cur.fetchone()
         if row is None:
             return None
-        out = _summary(row[:10])
-        out["input"] = row[10]
-        out["result"] = row[11]
+        out = _summary(row[:_N])
+        out["input"] = row[_N]
+        out["result"] = row[_N + 1]
         return out
 
     return _run(work)
@@ -215,11 +227,21 @@ def admin_detail(request_id: str) -> dict | None:
         row = cur.fetchone()
         if row is None:
             return None
-        out = _summary(row[:10])
-        out["userId"], out["input"], out["result"] = row[10], row[11], row[12]
+        out = _summary(row[:_N])
+        out["userId"], out["input"], out["result"] = row[_N], row[_N + 1], row[_N + 2]
         return out
 
     return _run(work)
+
+
+# 15 cents per 1,000 words. 1 credit = 1 cent (see credits.py), so 15 credits per 1,000 words.
+CREDITS_PER_1000_WORDS = 15
+
+
+def credit_cost(words: int) -> int:
+    """Credits for one request: words / 1000 * 15, rounded up to a whole credit, at least 1.
+    e.g. 30 words -> 1, 100 -> 2, 1000 -> 15, 2550 -> 39."""
+    return max(1, -(-int(words) * CREDITS_PER_1000_WORDS // 1000))
 
 
 def claim(request_id: str) -> bool:
@@ -230,8 +252,8 @@ def claim(request_id: str) -> bool:
     now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
     def work(cur):
-        cur.execute("UPDATE dbo.ReconstructorRequests SET Status = 'processing', StartedAt = ? "
-                    "WHERE Id = ? AND Status = 'queued'", (now, rid))
+        cur.execute("UPDATE dbo.ReconstructorRequests SET Status = 'processing', StartedAt = ?, UpdatedAt = ? "
+                    "WHERE Id = ? AND Status = 'queued'", (now, now, rid))
         return cur.rowcount
 
     return _run(work) == 1
@@ -246,7 +268,8 @@ def set_result(request_id: str, result: str) -> dict | None:
 
     def work(cur):
         cur.execute("UPDATE dbo.ReconstructorRequests SET ResultText = ?, Status = 'done', ErrorMessage = NULL, "
-                    "StartedAt = COALESCE(StartedAt, ?), FinishedAt = ? WHERE Id = ?", (result, now, now, rid))
+                    "StartedAt = COALESCE(StartedAt, ?), FinishedAt = ?, UpdatedAt = ? WHERE Id = ?",
+                    (result, now, now, now, rid))
         return cur.rowcount
 
     if not _run(work):
@@ -263,8 +286,8 @@ def set_failed(request_id: str, message: str) -> bool:
 
     def work(cur):
         cur.execute("UPDATE dbo.ReconstructorRequests SET Status = 'failed', ErrorMessage = ?, "
-                    "StartedAt = COALESCE(StartedAt, ?), FinishedAt = ? WHERE Id = ?",
-                    (message[:500], now, now, rid))
+                    "StartedAt = COALESCE(StartedAt, ?), FinishedAt = ?, UpdatedAt = ? WHERE Id = ?",
+                    (message[:500], now, now, now, rid))
         return cur.rowcount
 
     return _run(work) == 1
@@ -285,8 +308,8 @@ def pending_all(limit: int = 500) -> dict:
         total = cur.fetchone()[0]
         items = []
         for r in rows:
-            item = _summary(r[:10])
-            item["userId"] = r[10]
+            item = _summary(r[:_N])
+            item["userId"] = r[_N]
             items.append(item)
         return {"items": items, "total": total}
 

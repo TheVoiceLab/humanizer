@@ -39,10 +39,10 @@ def seed(cur) -> str:
         created = now - timedelta(minutes=COUNT - n)  # test1 oldest, test100 newest
         cur.execute(
             "INSERT INTO dbo.ReconstructorRequests "
-            "(Id, UserId, Title, InputText, WordCount, Status, QueuedWhileOffline, CreatedAt, ExpectedBy) "
-            "VALUES (?, ?, ?, ?, ?, 'queued', 1, ?, ?)",
+            "(Id, UserId, Title, InputText, WordCount, Status, QueuedWhileOffline, CreatedAt, ExpectedBy, UpdatedAt) "
+            "VALUES (?, ?, ?, ?, ?, 'queued', 1, ?, ?, ?)",
             (str(uuid.uuid4()), user, f"test{n}", text, len(WORDS), created,
-             created + timedelta(hours=recon.PROMISE_HOURS)))
+             created + timedelta(hours=recon.PROMISE_HOURS), created))
     return user
 
 

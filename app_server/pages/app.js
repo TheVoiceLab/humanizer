@@ -14,7 +14,7 @@
   let jobs = [];          // Evaluator requests (local queue)
   // Reconstructor requests (Azure SQL): paged summaries; results are fetched when opened.
   // status: "" (all), "queued" (queued or processing) or "completed" (done).
-  const recon = { items: [], next: null, total: 0, loaded: false, error: "", q: "", seq: 0 };
+  const recon = { items: [], next: null, total: 0, loaded: false, error: "", q: "", status: "", seq: 0 };
 
   // ---- helpers ----
   async function api(path, options = {}) {
@@ -205,6 +205,25 @@
     return `${time} ${day}${zone ? ` (${zone.value})` : ""}`;
   }
 
+  // Reconstructor: how many engines (workers) are connected right now, refreshed every 30 s.
+  function paintEngineCount(count) {
+    const box = $("r-engines");
+    if (!box) return;
+    const label = document.createElement("span");
+    if (typeof count !== "number") {
+      label.className = "eng";
+      label.textContent = "Engines connected: unknown";
+    } else {
+      label.className = `eng ${count > 0 ? "on" : "off"}`;
+      label.textContent = `Engines connected: ${count}`;
+    }
+    const note = document.createElement("span");
+    note.className = "engine-note";
+    note.textContent = typeof count !== "number" ? ""
+      : count > 0 ? "Your request is processed as soon as it reaches the front of the queue." : "";
+    box.replaceChildren(label, note);
+  }
+
   // Each batch tool has its own engine switch; fall back to the shared flag if the server didn't say.
   const engineFor = (tool) => (engines && tool in engines ? engines[tool] : batchOnline);
 
@@ -238,6 +257,7 @@
       const s = await api("/api/service-status");
       batchOnline = s.batchOnline;
       engines = s.engines || null;
+      paintEngineCount(s.engineCounts ? s.engineCounts.reconstructor : undefined);
       nextBatch = s.nextBatch;
       stats = s.stats;
     } catch { /* keep the last known values */ }
@@ -253,11 +273,17 @@
     const total = isRecon ? recon.total : mine.length;
     $("requests-count").textContent = total ? `${total}` : "";
     $("requests-empty").hidden = mine.length > 0 || (isRecon && (!recon.loaded || !!recon.error));
+    const which = { queued: "queued ", processing: "processing ", completed: "completed " }[recon.status] || "";
     $("requests-empty").textContent = isRecon && recon.q
-      ? `No requests with "${recon.q}" in the title.`
-      : "No requests yet. Submit one and it shows up here.";
-    // Search shows once there is something to search, and stays while a search is active.
-    $("jobs-search-wrap").hidden = !(isRecon && (recon.q || recon.total > 0));
+      ? `No ${which}requests with "${recon.q}" in the title.`
+      : isRecon && recon.status
+        ? `No ${which}requests.`
+        : "No requests yet. Submit one and it shows up here.";
+    // Filter and search show once there is something to narrow, and stay while either is active.
+    $("jobs-search-wrap").hidden = !(isRecon && (recon.q || recon.status || recon.total > 0));
+    for (const chip of document.querySelectorAll(".filter-chip")) {
+      chip.setAttribute("aria-pressed", String(chip.dataset.status === recon.status));
+    }
     $("jobs-more").hidden = !(isRecon && recon.next);
     $("jobs-error").hidden = !(isRecon && recon.error);
     $("jobs-error").textContent = isRecon ? recon.error : "";
@@ -270,19 +296,16 @@
       const title = document.createElement("span");
       title.className = "job-title";
       title.textContent = job.title || "Untitled request";
-      top.append(title);
-      // Reconstructor is instant, so its requests carry no queue status; only a failure is flagged.
-      if (job.tool !== "reconstructor" || job.status === "failed") {
-        const badge = document.createElement("span");
-        badge.className = `status ${job.status}`;
-        badge.textContent = job.status;
-        top.append(badge);
-      }
+      const badge = document.createElement("span");
+      badge.className = `status ${job.status}`;
+      badge.textContent = job.status;
+      top.append(title, badge);
 
       const meta = document.createElement("div");
       meta.className = "job-meta";
-      const waiting = job.tool !== "reconstructor" && (job.status === "queued" || job.status === "processing");
-      meta.textContent = `${job.words} words · sent ${fmt(job.createdAt)}` + (waiting ? ` · expected by ${fmt(job.expectedBy)}` : "");
+      // Created and last updated (equal until the status first changes).
+      meta.textContent = `${job.words} words · created ${fmt(job.createdAt)}`
+        + (job.updatedAt ? ` · updated ${fmt(job.updatedAt)}` : "");
       if (job.tool === "reconstructor") {
         li.append(reconFold(job, top, meta));
         list.append(li);
@@ -344,9 +367,10 @@
       err.textContent = job.error;
       body.append(err);
     }
+    const waiting = job.status === "queued" || job.status === "processing";
     body.append(
       textBlock("Your input", detail.input),
-      textBlock("Output", detail.result, "No output."),
+      textBlock("Output", detail.result, waiting ? "Not ready yet. The output appears here when it's done." : "No output."),
     );
   }
 
@@ -387,6 +411,7 @@
     const params = new URLSearchParams();
     if (more && recon.next) params.set("before", recon.next);
     if (recon.q) params.set("q", recon.q);
+    if (recon.status) params.set("status", recon.status);
     try {
       const query = params.toString();
       const page = await api(`/api/reconstructor/requests${query ? `?${query}` : ""}`);
@@ -406,6 +431,16 @@
   }
   $("jobs-more").addEventListener("click", () => loadRecon(true));
 
+  for (const chip of document.querySelectorAll(".filter-chip")) {
+    chip.addEventListener("click", () => {
+      if (chip.dataset.status === recon.status) return;
+      recon.status = chip.dataset.status;
+      $("jobs-scroll").scrollTop = 0;
+      renderJobs(); // move the highlight right away; the list follows when it loads
+      loadRecon();
+    });
+  }
+
   let searchTimer = null;
   $("jobs-search").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
@@ -419,10 +454,25 @@
     }, 300);
   });
 
-  // Reconstructor results are saved before the request returns, so nothing needs polling:
-  // the list is loaded once (and after searches or new requests).
+  // Only unfinished requests are polled; finished ones never change.
   async function pollRecon() {
     if (!recon.loaded) return loadRecon();
+    const open = recon.items.filter((j) => j.status === "queued" || j.status === "processing").map((j) => j.id);
+    if (!open.length) return;
+    let fresh;
+    try { fresh = await api(`/api/reconstructor/requests/status?ids=${open.join(",")}`); } catch { return; }
+    const byId = new Map(fresh.map((j) => [j.id, j]));
+    let changed = false;
+    recon.items = recon.items.map((j) => {
+      const f = byId.get(j.id);
+      if (!f || f.status === j.status) return j;
+      changed = true;
+      reconDetail.delete(j.id); // the output may be there now
+      return f;
+    });
+    // With a status filter on, a request that changed may now belong in another view: reload.
+    if (changed && recon.status) return loadRecon();
+    if (changed && current === "reconstructor") renderJobs();
   }
 
   async function refreshJobs() {
@@ -509,33 +559,44 @@
     }
   }
 
-  // Reconstructor has one path: instant processing. The form's submit button runs this.
-  async function instantReconstruct() {
+  // Reconstructor cost, same rule as the server: 15 cents (credits) per 1,000 words, rounded up, at least 1.
+  const reconCost = (n) => (n > 0 ? Math.max(1, Math.ceil((n * 15) / 1000)) : 0);
+  const paintReconCost = () => {
+    const n = reconCost(words($("r-text").value));
+    $("r-cost").textContent = `${n.toLocaleString()} credit${n === 1 ? "" : "s"}`;
+  };
+  $("r-text").addEventListener("input", paintReconCost);
+
+  // Reconstructor: "Add to queue" saves the request as queued; the worker processes it later.
+  async function queueReconstruct() {
     const form = $("panel-reconstructor");
-    const button = $("instant-reconstructor");
-    if (button.disabled) return; // already processing
+    const button = $("queue-reconstructor");
+    if (button.disabled) return; // already sending
     const text = form.querySelector('[name="text"]').value.trim();
     if (!text) {
-      message(form, "Paste the text you want processed.", true);
+      message(form, "Paste the text you want reconstructed.", true);
       return;
     }
 
     const label = button.textContent;
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
-    button.textContent = "Processing…";
-    message(form, "Sending the text for instant processing…", false, true);
+    button.textContent = "Adding…";
+    message(form, "Adding your request to the queue…", false, true);
     try {
-      const job = await postJSON("/api/reconstructor/requests/instant", {
+      const job = await postJSON("/api/reconstructor/requests", {
         title: form.querySelector('[name="title"]').value,
         text,
       });
-      if (!job || !job.id) throw new Error("Instant processing returned an invalid task response.");
+      if (!job || !job.id) throw new Error("The queue returned an invalid response.");
       form.reset();
       for (const c of form.querySelectorAll("[data-count-for]")) c.textContent = "0 words";
-      reconDetail.set(job.id, job);
-      if (recon.q) {
+      paintReconCost();
+      if (typeof job.balance === "number") creditBalance.textContent = job.balance.toLocaleString();
+      if (recon.q || (recon.status && recon.status !== "queued")) {
+        // Clear the search and filter so the new (queued) request is visible at the top.
         recon.q = "";
+        recon.status = "";
         $("jobs-search").value = "";
         await loadRecon();
       } else {
@@ -543,9 +604,13 @@
         recon.total += 1;
         renderJobs();
       }
-      message(form, "Processed and saved as completed.", false);
+      const used = typeof job.creditsCharged === "number" ? ` ${job.creditsCharged.toLocaleString()} credits used.` : "";
+      message(form, (job.queuedWhileOffline
+        ? "Added to the queue. The engine is off, so it will be processed in the next batch, within 24 hours."
+        : "Added to the queue. It will be processed shortly.") + used, false);
     } catch (e) {
       message(form, e.message, true);
+      refreshCredits(); // if adding failed, the credits were given back
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
@@ -560,7 +625,7 @@
       const data = formData(form);
 
       if (tool === "reconstructor") {
-        instantReconstruct();
+        queueReconstruct();
         return;
       }
 

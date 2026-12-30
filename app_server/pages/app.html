@@ -58,18 +58,20 @@
     <section class="panel">
       <!-- Reconstructor -->
       <form id="panel-reconstructor" class="tool-form" role="tabpanel" aria-labelledby="tab-reconstructor" data-tool="reconstructor" hidden>
-        <div class="tool-head"><h3>Reconstructor</h3><span class="tool-badge instant">Instant</span></div>
+        <div class="tool-head"><h3>Reconstructor</h3><span class="tool-badge batch">Batch</span></div>
+        <p class="hint tool-rate"><strong>Rate: 15¢ per 1,000 words</strong> (15 credits, rounded up to a whole credit, minimum 1). Credits are taken when you add a request to the queue.</p>
+        <p class="engine-count" id="r-engines" role="status"><span class="eng">Engines connected: checking…</span></p>
         <label class="field">
           <span>Title <small>(optional, helps you find it later)</small></span>
           <input class="in" name="title" maxlength="120" autocomplete="off" placeholder="e.g. History essay, draft 2">
         </label>
         <label class="field">
-          <span class="field-row"><span>Your text</span><span class="count" data-count-for="r-text">0 words</span></span>
+          <span class="field-row"><span>Your text</span><span class="count"><span data-count-for="r-text">0 words</span> · <span id="r-cost" title="15 cents (15 credits) per 1,000 words, rounded up">0 credits</span></span></span>
           <textarea id="r-text" name="text" required placeholder="Paste the draft you want reconstructed..."></textarea>
         </label>
         <p class="form-msg" role="alert" hidden></p>
         <div class="form-actions">
-          <button class="button" id="instant-reconstructor" type="submit">Instant Process</button>
+          <button class="button" id="queue-reconstructor" type="submit">Add to queue</button>
         </div>
       </form>
 
@@ -212,6 +214,12 @@
         <span class="count" id="requests-count"></span>
       </div>
       <div class="jobs-tools" id="jobs-search-wrap" hidden>
+        <div class="jobs-filter" role="group" aria-label="Show requests">
+          <button type="button" class="filter-chip" data-status="" aria-pressed="true">All</button>
+          <button type="button" class="filter-chip" data-status="queued" aria-pressed="false">Queued</button>
+          <button type="button" class="filter-chip" data-status="processing" aria-pressed="false">Processing</button>
+          <button type="button" class="filter-chip" data-status="completed" aria-pressed="false">Completed</button>
+        </div>
         <label class="jobs-search">
           <span class="sr-only">Search your requests by title</span>
           <input class="in" type="search" id="jobs-search" maxlength="100" autocomplete="off" placeholder="Search by title…">

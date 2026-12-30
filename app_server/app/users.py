@@ -102,6 +102,57 @@ def credit_purchase(uid: str, session_id: str, credits: int, amount_cents: int,
         raise
 
 
+class InsufficientCredits(Exception):
+    """The balance is lower than the cost. .balance is the current balance (None if unknown)."""
+
+    def __init__(self, balance):
+        super().__init__("insufficient credits")
+        self.balance = balance
+
+
+def charge_credits(identity: dict, cost: int) -> int:
+    """Take `cost` credits, only if the balance covers it. Returns the new balance.
+
+    One conditional patch: Cosmos applies the decrement only when creditBalance >= cost, so two
+    requests at once can't spend the same credits twice. Raises InsufficientCredits otherwise.
+    """
+    container = _container()
+    if container is None:
+        raise RuntimeError("Cosmos DB is not configured")
+    cost = int(cost)
+    if cost <= 0:
+        raise ValueError("cost must be positive")
+    uid = identity.get("userId") or user_id(identity)
+    try:
+        updated = container.patch_item(
+            item=uid, partition_key=uid,
+            patch_operations=[{"op": "incr", "path": "/creditBalance", "value": -cost}],
+            filter_predicate=f"FROM c WHERE c.creditBalance >= {cost}",
+        )
+    except exceptions.CosmosHttpResponseError as e:
+        if e.status_code == 412:  # the filter didn't match: not enough credits
+            try:
+                balance = container.read_item(item=uid, partition_key=uid).get("creditBalance")
+            except exceptions.CosmosHttpResponseError:
+                balance = None
+            raise InsufficientCredits(balance) from e
+        raise
+    return updated.get("creditBalance")
+
+
+def refund_credits(identity: dict, amount: int) -> int:
+    """Give back credits taken by charge_credits (e.g. the processing failed). Returns the new balance."""
+    container = _container()
+    if container is None:
+        raise RuntimeError("Cosmos DB is not configured")
+    uid = identity.get("userId") or user_id(identity)
+    updated = container.patch_item(
+        item=uid, partition_key=uid,
+        patch_operations=[{"op": "incr", "path": "/creditBalance", "value": int(amount)}],
+    )
+    return updated.get("creditBalance")
+
+
 def list_purchases(uid: str, limit: int = 100) -> list[dict]:
     """This user's credit purchases, newest first. Reads only the user's own partition."""
     container = _container()

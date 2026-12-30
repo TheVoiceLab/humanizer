@@ -516,7 +516,16 @@ def service_status(_: dict = Depends(api_user)):
         counts["evaluator"] = None  # the page then shows a dash instead of numbers
     nxt = jobs.next_batch(datetime.now(timezone.utc), s.batch_run_time, s.batch_timezone)
     engines = {"evaluator": s.batch_service_online}
+    # How many Reconstructor engines (workers) are connected right now; None if Azure SQL can't be read.
+    engine_counts = {}
+    try:
+        engine_counts["reconstructor"] = engine_status.get("reconstructor")["engines"]
+        engines["reconstructor"] = engine_counts["reconstructor"] > 0
+    except engine_status.StorageError:
+        log.exception("Reading the Reconstructor engine count failed")
+        engine_counts["reconstructor"] = None
     return JSONResponse({"batchOnline": s.batch_service_online, "engines": engines,
+                         "engineCounts": engine_counts,
                          "promiseHours": jobs.PROMISE_HOURS,
                          "nextBatch": nxt.isoformat(timespec="seconds"), "stats": counts},
                         headers={"Cache-Control": "no-store"})
@@ -571,10 +580,11 @@ def _recon_guard(fn, *args):
 
 @app.get("/api/reconstructor/requests")
 def list_reconstructor(before: int | None = None, q: str = "",
-                       status: Literal["", "queued", "completed"] = "", user: dict = Depends(api_user)):
+                       status: Literal["", "queued", "processing", "completed"] = "",
+                       user: dict = Depends(api_user)):
     """One page (20) of the user's Reconstructor requests, newest first, summaries only.
 
-    q searches titles; status narrows to "queued" (still waiting) or "completed" (done).
+    q searches titles; status narrows to "queued", "processing" or "completed" (done).
     """
     if len(q) > recon.MAX_QUERY_CHARS:
         raise HTTPException(400, "Search text is too long.")
@@ -598,6 +608,48 @@ def reconstructor_detail(request_id: str, user: dict = Depends(api_user)):
     return JSONResponse(found, headers=_NO_STORE)
 
 
+@app.post("/api/reconstructor/requests", status_code=201)
+def create_reconstructor(body: ReconstructorIn, request: Request, user: dict = Depends(api_user)):
+    """Add a Reconstructor request to the queue (status "queued"). The worker processes it later.
+
+    The credits are taken when the request is added, and only if the balance covers them.
+    """
+    _json_post(request)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "Paste the text you want reconstructed.")
+    cost = recon.credit_cost(len(text.split()))
+    try:
+        balance = users.charge_credits(user, cost)
+    except users.InsufficientCredits as exc:
+        have = f" You have {exc.balance:,}." if isinstance(exc.balance, int) else ""
+        raise HTTPException(402, f"This request needs {cost:,} credits.{have} Buy more credits to continue.")
+    except Exception:
+        log.exception("Charging credits failed")
+        raise HTTPException(503, "Your credit balance couldn't be checked. Please try again.")
+
+    def refund() -> None:
+        try:
+            users.refund_credits(user, cost)
+        except Exception:
+            log.exception("Refunding %s credits to %s failed", cost, user["id"])
+
+    try:
+        item = recon.create(user["id"], body.title, text, engine_status.is_online("reconstructor"))
+    except recon.QueueFull:
+        refund()
+        raise HTTPException(429, f"You already have {recon.MAX_OPEN_PER_USER} open requests. "
+                                 "Wait for some to finish before adding more.")
+    except recon.StorageError:
+        refund()
+        log.exception("Reconstructor storage failed")
+        raise HTTPException(503, _RECON_DOWN)
+    item["creditsCharged"] = cost
+    item["balance"] = balance
+    log.info("Reconstructor request %s queued: %s credits charged to %s", item["id"], cost, user["id"])
+    return JSONResponse(item, status_code=201, headers=_NO_STORE)
+
+
 @app.post("/api/reconstructor/requests/instant", status_code=201)
 def instant_reconstructor(body: ReconstructorIn, request: Request, user: dict = Depends(api_user)):
     """Process a Reconstructor request immediately and save the completed result."""
@@ -606,9 +658,34 @@ def instant_reconstructor(body: ReconstructorIn, request: Request, user: dict = 
     if not text:
         raise HTTPException(400, "Paste the text you want reconstructed.")
 
+    # Pay first: the credits are taken before any work, and only if the balance covers them.
+    cost = recon.credit_cost(len(text.split()))
+    try:
+        balance = users.charge_credits(user, cost)
+    except users.InsufficientCredits as exc:
+        have = f"You have {exc.balance:,}." if isinstance(exc.balance, int) else ""
+        raise HTTPException(402, f"This request needs {cost:,} credits. {have} "
+                                 "Buy more credits to continue.".replace("  ", " "))
+    except Exception:
+        log.exception("Charging credits failed")
+        raise HTTPException(503, "Your credit balance couldn't be checked. Please try again.")
+
     item = None
+    refunded = False
+
+    def refund() -> None:
+        """Give the credits back when the request didn't produce a result. Runs at most once."""
+        nonlocal refunded, balance
+        if refunded:
+            return
+        refunded = True
+        try:
+            balance = users.refund_credits(user, cost)
+        except Exception:
+            log.exception("Refunding %s credits to %s failed", cost, user["id"])
 
     def mark_failed(message: str) -> None:
+        refund()
         if item is None:
             return
         try:
@@ -626,11 +703,14 @@ def instant_reconstructor(body: ReconstructorIn, request: Request, user: dict = 
         saved = _recon_guard(recon.set_result, item["id"], provider_result["paraphrased_text"])
         if saved is None:
             raise HTTPException(503, "The result could not be saved. Please try again.")
-        detail = _recon_guard(recon.get_detail, user["id"], item["id"])
-        if detail is None:
-            raise HTTPException(503, "The completed request could not be loaded.")
+        # set_result already returned the saved request; it's done and paid for from here on.
+        detail = {k: v for k, v in saved.items() if k != "userId"}
+        detail["creditsCharged"] = cost
+        detail["balance"] = balance
+        log.info("Reconstructor request %s: %s credits charged to %s", item["id"], cost, user["id"])
         return JSONResponse(detail, status_code=201, headers=_NO_STORE)
     except recon.QueueFull:
+        refund()
         raise HTTPException(429, f"You already have {recon.MAX_OPEN_PER_USER} open requests. "
                                  "Wait for some to finish before adding more.")
     except deceptioner.DeceptionerError as exc:
@@ -653,10 +733,6 @@ def instant_reconstructor(body: ReconstructorIn, request: Request, user: dict = 
 
 
 # ---- Admin: System page (Reconstructor tab) ----
-
-class EngineIn(BaseModel):
-    online: bool
-
 
 @app.get("/api/admin/reconstructor")
 def admin_reconstructor(_: dict = Depends(require_admin_api)):
@@ -697,16 +773,16 @@ def admin_reconstructor_result(request_id: str, body: ResultIn, request: Request
     return JSONResponse(found, headers=_NO_STORE)
 
 
-@app.post("/api/admin/reconstructor/engine")
-def admin_set_reconstructor_engine(body: EngineIn, request: Request, user: dict = Depends(require_admin_api)):
-    """Switch the Reconstructor engine on or off. Saved in Azure SQL (dbo.EngineStatus)."""
+@app.post("/api/admin/reconstructor/engine/reset")
+def admin_reset_reconstructor_engines(request: Request, user: dict = Depends(require_admin_api)):
+    """Set the Reconstructor engine count to 0 (for engines that crashed without disconnecting)."""
     _json_post(request)
     try:
-        engine = engine_status.set_online("reconstructor", body.online, user.get("email") or user["id"])
+        engine = engine_status.reset("reconstructor", user.get("email") or user["id"])
     except engine_status.StorageError:
-        log.exception("Saving the Reconstructor engine state failed")
-        raise HTTPException(503, "Azure SQL isn't reachable right now. The engine state wasn't changed.")
-    log.info("Reconstructor engine switched %s by %s", "on" if body.online else "off", user["id"])
+        log.exception("Resetting the Reconstructor engine count failed")
+        raise HTTPException(503, "Azure SQL isn't reachable right now. The engine count wasn't changed.")
+    log.info("Reconstructor engine count reset to 0 by %s", user["id"])
     return JSONResponse(engine, headers=_NO_STORE)
 
 
