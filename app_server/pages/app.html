@@ -58,21 +58,7 @@
     <section class="panel">
       <!-- Reconstructor -->
       <form id="panel-reconstructor" class="tool-form" role="tabpanel" aria-labelledby="tab-reconstructor" data-tool="reconstructor" hidden>
-        <div class="tool-head"><h3>Reconstructor</h3><span class="tool-badge batch">Batch</span></div>
-        <details class="batch-info" open>
-          <summary>About Reconstructor and queue status</summary>
-          <div class="batch-info-body">
-            <div class="callout">
-              <strong>Optional.</strong> Reconstructor totally rebuilds your writing from the ground up. You only need it when the text is 100% AI-generated with almost no human input. If you wrote or edited parts yourself, try Stylizer instead.
-            </div>
-            <dl class="status-panel" data-status-panel="reconstructor">
-              <div><dt>Engine</dt><dd data-field="engine">Checking...</dd></div>
-              <div><dt>Next batch</dt><dd data-field="next">Checking...</dd></div>
-              <div><dt>Status</dt><dd data-field="counts">Checking...</dd></div>
-            </dl>
-            <p class="notice batch-note" data-batch-note></p>
-          </div>
-        </details>
+        <div class="tool-head"><h3>Reconstructor</h3><span class="tool-badge instant">Instant</span></div>
         <label class="field">
           <span>Title <small>(optional, helps you find it later)</small></span>
           <input class="in" name="title" maxlength="120" autocomplete="off" placeholder="e.g. History essay, draft 2">
@@ -83,8 +69,7 @@
         </label>
         <p class="form-msg" role="alert" hidden></p>
         <div class="form-actions">
-          <button class="button secondary" id="instant-reconstructor" type="button">Instant Process</button>
-          <button class="button" type="submit">Add to queue</button>
+          <button class="button" id="instant-reconstructor" type="submit">Instant Process</button>
         </div>
       </form>
 
@@ -227,11 +212,6 @@
         <span class="count" id="requests-count"></span>
       </div>
       <div class="jobs-tools" id="jobs-search-wrap" hidden>
-        <div class="jobs-filter" role="group" aria-label="Show requests">
-          <button type="button" class="filter-chip" data-status="" aria-pressed="true">All</button>
-          <button type="button" class="filter-chip" data-status="queued" aria-pressed="false">Queued</button>
-          <button type="button" class="filter-chip" data-status="completed" aria-pressed="false">Completed</button>
-        </div>
         <label class="jobs-search">
           <span class="sr-only">Search your requests by title</span>
           <input class="in" type="search" id="jobs-search" maxlength="100" autocomplete="off" placeholder="Search by title…">

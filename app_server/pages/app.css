@@ -168,12 +168,6 @@
 .jobs-tools[hidden] { display: none; }
 .jobs-search { display: block; }
 .jobs-search input { width: 100%; }
-/* Status filter: All / Queued / Completed */
-.jobs-filter { display: inline-flex; justify-self: start; gap: 0.15rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
-.filter-chip { padding: 0.32rem 0.85rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
-.filter-chip:hover { color: var(--ink); background: var(--hover); }
-.filter-chip[aria-pressed="true"] { background: var(--ink); color: var(--card); }
-.filter-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 /* Click a request to unfold its input and output */
 .job:has(.job-fold) { padding: 0; }

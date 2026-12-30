@@ -505,7 +505,8 @@ def _storage_guard(fn, *args):
 
 @app.get("/api/service-status")
 def service_status(_: dict = Depends(api_user)):
-    """Is the batch service (Reconstructor, Evaluator) running right now? Requests are accepted either way."""
+    """Is the batch service (Evaluator) running right now? Requests are accepted either way.
+    Reconstructor is instant-only, so it has no queue status here (and no Azure SQL query every 30 s)."""
     s = get_settings()
     counts = {}
     try:
@@ -513,14 +514,8 @@ def service_status(_: dict = Depends(api_user)):
     except jobs.StorageError:
         log.exception("Request queue storage failed")
         counts["evaluator"] = None  # the page then shows a dash instead of numbers
-    try:
-        counts["reconstructor"] = recon.stats()
-    except recon.StorageError:
-        log.exception("Reconstructor storage failed")
-        counts["reconstructor"] = None
     nxt = jobs.next_batch(datetime.now(timezone.utc), s.batch_run_time, s.batch_timezone)
-    # Reconstructor's engine switch lives in Azure SQL (set on the System page); Evaluator still uses the setting.
-    engines = {"reconstructor": engine_status.is_online("reconstructor"), "evaluator": s.batch_service_online}
+    engines = {"evaluator": s.batch_service_online}
     return JSONResponse({"batchOnline": s.batch_service_online, "engines": engines,
                          "promiseHours": jobs.PROMISE_HOURS,
                          "nextBatch": nxt.isoformat(timespec="seconds"), "stats": counts},
@@ -601,24 +596,6 @@ def reconstructor_detail(request_id: str, user: dict = Depends(api_user)):
     if found is None:
         raise HTTPException(404, "Request not found")
     return JSONResponse(found, headers=_NO_STORE)
-
-
-@app.post("/api/reconstructor/requests", status_code=201)
-def create_reconstructor(body: ReconstructorIn, request: Request, user: dict = Depends(api_user)):
-    """Queue a Reconstructor request. Processed now if the service is online, else within 24 hours."""
-    _json_post(request)
-    text = body.text.strip()
-    if not text:
-        raise HTTPException(400, "Paste the text you want reconstructed.")
-    try:
-        item = recon.create(user["id"], body.title, text, engine_status.is_online("reconstructor"))
-    except recon.QueueFull:
-        raise HTTPException(429, f"You already have {recon.MAX_OPEN_PER_USER} open requests. "
-                                 "Wait for some to finish before adding more.")
-    except recon.StorageError:
-        log.exception("Reconstructor storage failed")
-        raise HTTPException(503, _RECON_DOWN)
-    return JSONResponse(item, status_code=201, headers=_NO_STORE)
 
 
 @app.post("/api/reconstructor/requests/instant", status_code=201)

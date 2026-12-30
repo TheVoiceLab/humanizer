@@ -14,7 +14,7 @@
   let jobs = [];          // Evaluator requests (local queue)
   // Reconstructor requests (Azure SQL): paged summaries; results are fetched when opened.
   // status: "" (all), "queued" (queued or processing) or "completed" (done).
-  const recon = { items: [], next: null, total: 0, loaded: false, error: "", q: "", status: "", seq: 0 };
+  const recon = { items: [], next: null, total: 0, loaded: false, error: "", q: "", seq: 0 };
 
   // ---- helpers ----
   async function api(path, options = {}) {
@@ -253,17 +253,11 @@
     const total = isRecon ? recon.total : mine.length;
     $("requests-count").textContent = total ? `${total}` : "";
     $("requests-empty").hidden = mine.length > 0 || (isRecon && (!recon.loaded || !!recon.error));
-    const which = { queued: "queued ", completed: "completed " }[recon.status] || "";
     $("requests-empty").textContent = isRecon && recon.q
-      ? `No ${which}requests with "${recon.q}" in the title.`
-      : isRecon && recon.status
-        ? `No ${which}requests.`
-        : "No requests yet. Submit one and it shows up here.";
-    // Filter and search show once there is something to narrow, and stay while either is active.
-    $("jobs-search-wrap").hidden = !(isRecon && (recon.q || recon.status || recon.total > 0));
-    for (const chip of document.querySelectorAll(".filter-chip")) {
-      chip.setAttribute("aria-pressed", String(chip.dataset.status === recon.status));
-    }
+      ? `No requests with "${recon.q}" in the title.`
+      : "No requests yet. Submit one and it shows up here.";
+    // Search shows once there is something to search, and stays while a search is active.
+    $("jobs-search-wrap").hidden = !(isRecon && (recon.q || recon.total > 0));
     $("jobs-more").hidden = !(isRecon && recon.next);
     $("jobs-error").hidden = !(isRecon && recon.error);
     $("jobs-error").textContent = isRecon ? recon.error : "";
@@ -276,14 +270,18 @@
       const title = document.createElement("span");
       title.className = "job-title";
       title.textContent = job.title || "Untitled request";
-      const badge = document.createElement("span");
-      badge.className = `status ${job.status}`;
-      badge.textContent = job.status;
-      top.append(title, badge);
+      top.append(title);
+      // Reconstructor is instant, so its requests carry no queue status; only a failure is flagged.
+      if (job.tool !== "reconstructor" || job.status === "failed") {
+        const badge = document.createElement("span");
+        badge.className = `status ${job.status}`;
+        badge.textContent = job.status;
+        top.append(badge);
+      }
 
       const meta = document.createElement("div");
       meta.className = "job-meta";
-      const waiting = job.status === "queued" || job.status === "processing";
+      const waiting = job.tool !== "reconstructor" && (job.status === "queued" || job.status === "processing");
       meta.textContent = `${job.words} words · sent ${fmt(job.createdAt)}` + (waiting ? ` · expected by ${fmt(job.expectedBy)}` : "");
       if (job.tool === "reconstructor") {
         li.append(reconFold(job, top, meta));
@@ -346,10 +344,9 @@
       err.textContent = job.error;
       body.append(err);
     }
-    const waiting = job.status === "queued" || job.status === "processing";
     body.append(
       textBlock("Your input", detail.input),
-      textBlock("Output", detail.result, waiting ? "Not ready yet. The output appears here when it's done." : "No output."),
+      textBlock("Output", detail.result, "No output."),
     );
   }
 
@@ -390,7 +387,6 @@
     const params = new URLSearchParams();
     if (more && recon.next) params.set("before", recon.next);
     if (recon.q) params.set("q", recon.q);
-    if (recon.status) params.set("status", recon.status);
     try {
       const query = params.toString();
       const page = await api(`/api/reconstructor/requests${query ? `?${query}` : ""}`);
@@ -410,16 +406,6 @@
   }
   $("jobs-more").addEventListener("click", () => loadRecon(true));
 
-  for (const chip of document.querySelectorAll(".filter-chip")) {
-    chip.addEventListener("click", () => {
-      if (chip.dataset.status === recon.status) return;
-      recon.status = chip.dataset.status;
-      $("jobs-scroll").scrollTop = 0;
-      renderJobs(); // move the highlight right away; the list follows when it loads
-      loadRecon();
-    });
-  }
-
   let searchTimer = null;
   $("jobs-search").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
@@ -433,25 +419,10 @@
     }, 300);
   });
 
-  // Only unfinished requests are polled; finished ones never change.
+  // Reconstructor results are saved before the request returns, so nothing needs polling:
+  // the list is loaded once (and after searches or new requests).
   async function pollRecon() {
     if (!recon.loaded) return loadRecon();
-    const open = recon.items.filter((j) => j.status === "queued" || j.status === "processing").map((j) => j.id);
-    if (!open.length) return;
-    let fresh;
-    try { fresh = await api(`/api/reconstructor/requests/status?ids=${open.join(",")}`); } catch { return; }
-    const byId = new Map(fresh.map((j) => [j.id, j]));
-    let changed = false;
-    recon.items = recon.items.map((j) => {
-      const f = byId.get(j.id);
-      if (!f || f.status === j.status) return j;
-      changed = true;
-      reconDetail.delete(j.id); // the output may be there now
-      return f;
-    });
-    // With a status filter on, a request that changed may now belong in the other view: reload.
-    if (changed && recon.status) return loadRecon();
-    if (changed && current === "reconstructor") renderJobs();
   }
 
   async function refreshJobs() {
@@ -538,10 +509,11 @@
     }
   }
 
-  $("instant-reconstructor")?.addEventListener("click", async () => {
+  // Reconstructor has one path: instant processing. The form's submit button runs this.
+  async function instantReconstruct() {
     const form = $("panel-reconstructor");
     const button = $("instant-reconstructor");
-    const queueButton = form.querySelector('button[type="submit"]');
+    if (button.disabled) return; // already processing
     const text = form.querySelector('[name="text"]').value.trim();
     if (!text) {
       message(form, "Paste the text you want processed.", true);
@@ -550,7 +522,6 @@
 
     const label = button.textContent;
     button.disabled = true;
-    queueButton.disabled = true;
     button.setAttribute("aria-busy", "true");
     button.textContent = "Processing…";
     message(form, "Sending the text for instant processing…", false, true);
@@ -563,9 +534,8 @@
       form.reset();
       for (const c of form.querySelectorAll("[data-count-for]")) c.textContent = "0 words";
       reconDetail.set(job.id, job);
-      if (recon.q || (recon.status && recon.status !== "completed")) {
+      if (recon.q) {
         recon.q = "";
-        recon.status = "";
         $("jobs-search").value = "";
         await loadRecon();
       } else {
@@ -573,17 +543,15 @@
         recon.total += 1;
         renderJobs();
       }
-      refreshStatus();
       message(form, "Processed and saved as completed.", false);
     } catch (e) {
       message(form, e.message, true);
     } finally {
       button.disabled = false;
-      queueButton.disabled = false;
       button.removeAttribute("aria-busy");
       button.textContent = label;
     }
-  });
+  }
 
   for (const form of document.querySelectorAll(".tool-form")) {
     form.addEventListener("submit", (e) => {
@@ -591,27 +559,17 @@
       const tool = form.dataset.tool;
       const data = formData(form);
 
-      if (BATCH.has(tool)) {
+      if (tool === "reconstructor") {
+        instantReconstruct();
+        return;
+      }
+
+      if (BATCH.has(tool)) { // Evaluator: still queued
         submit(form, async () => {
-          const job = tool === "reconstructor"
-            ? await postJSON("/api/reconstructor/requests", data)
-            : await postJSON("/api/jobs", { tool, ...data });
+          const job = await postJSON("/api/jobs", { tool, ...data });
           form.reset();
           for (const c of form.querySelectorAll("[data-count-for]")) c.textContent = "0 words";
-          if (tool === "reconstructor") {
-            if (recon.q || recon.status === "completed") {
-              // Clear the search and filter so the new (queued) request is visible at the top.
-              recon.q = "";
-              recon.status = "";
-              $("jobs-search").value = "";
-              loadRecon();
-            } else {
-              recon.items = [job, ...recon.items];
-              recon.total += 1;
-            }
-          } else {
-            jobs = [job, ...jobs];
-          }
+          jobs = [job, ...jobs];
           renderJobs();
           refreshStatus(); // the pending count just went up
           message(form, job.queuedWhileOffline
