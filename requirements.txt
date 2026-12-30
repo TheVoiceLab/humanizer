@@ -8,3 +8,4 @@ azure-cosmos
 gunicorn
 tzdata
 mssql-python
+openai
