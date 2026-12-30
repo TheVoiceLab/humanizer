@@ -1,6 +1,6 @@
 (async () => {
   const params = new URLSearchParams(location.search);
-  const next = params.get("next") || "/app.html";
+  const next = params.get("next") || "/workspace.html";
   const error = params.get("error");
   if (error) {
     const box = document.getElementById("error");

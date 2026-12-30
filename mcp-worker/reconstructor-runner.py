@@ -1,10 +1,10 @@
 """Reconstructor runner: processes every pending Reconstructor request once, then stops.
 
-1. Turns the Reconstructor engine on.
+1. Connects as an engine (the Reconstructor engine count goes up by 1).
 2. Connects to Phrasly's MCP server (https://phrasly.ai/api/mcp) and finds its humanize tool.
 3. Reads the pending requests (oldest first).
 4. For each one: marks it processing, sends its text to Phrasly, saves the result, and marks it done.
-5. Turns the engine off, even if something failed, and exits.
+5. Disconnects (the engine count goes down by 1), even if something failed, and exits.
 
 Phrasly limits it keeps to (see Limits below):
     6 humanizations per minute, 60 per hour  -> it waits until the next one is allowed
@@ -13,12 +13,15 @@ Phrasly limits it keeps to (see Limits below):
                                              -> longer text is cut to that many words before sending
 The account's current usage is read from get_account_status at the start, so earlier use counts too.
 
-Phrasly sign-in: OAuth with a Standard Phrasly account, reusing experiment/phrasly/phrasly_oauth.py.
+Phrasly sign-in: OAuth with a Standard Phrasly account (phrasly_oauth.py in this folder).
 The first run opens a browser to sign in; tokens are kept in ~/.phrasly_mcp/ so later runs connect
 straight away. Delete that folder to sign out.
 
+Self-contained: everything it needs is in this folder (reconstructor_db.py, phrasly_oauth.py) plus the
+packages in requirements.txt. It doesn't use app_server/ or experiment/. See README.md.
+
 Database credentials come from mcp-worker/.env (AZURE_SQL_SERVER, AZURE_SQL_DATABASE,
-AZURE_SQL_USER, AZURE_SQL_PASSWORD). It reuses the web app's database code (app_server/app).
+AZURE_SQL_USER, AZURE_SQL_PASSWORD).
 Optional in the same .env:
     PHRASLY_TOOL=<name>   forces the tool if the humanize tool isn't auto-detected.
     PHRASLY_MODE=<mode>   Phrasly Ultra mode: max_fidelity (Gentle), quality (Light), balanced,
@@ -39,23 +42,18 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
 REQUIRED = ("AZURE_SQL_SERVER", "AZURE_SQL_DATABASE", "AZURE_SQL_USER", "AZURE_SQL_PASSWORD")
 
-# This folder's .env wins over anything else (environment variables beat the app's own .env file).
+# This folder's .env wins over anything already in the environment.
 load_dotenv(HERE / ".env", override=True)
 missing = [k for k in REQUIRED if not os.environ.get(k)]
 if missing:
     sys.exit(f"Fill in {', '.join(missing)} in {HERE / '.env'}")
-# The app's settings require a session secret; the runner never uses sessions.
-os.environ.setdefault("SESSION_SECRET", "unused-by-runner")
 
-# ../app_server, so `from app import ...` finds the web app's database modules,
-# and ../experiment/phrasly for the Phrasly OAuth sign-in.
-sys.path.insert(0, str(ROOT / "app_server"))
-sys.path.insert(0, str(ROOT / "experiment" / "phrasly"))
+# The worker's own modules sit next to this file; make them importable from any working directory.
+sys.path.insert(0, str(HERE))
 
-from app import engine_status, reconstructor_store as recon  # noqa: E402
+import reconstructor_db as db  # noqa: E402
 from phrasly_oauth import SERVER_URL, oauth_provider  # noqa: E402
 
 RUNNER_NAME = "reconstructor-runner"
@@ -219,7 +217,7 @@ async def humanize(session, tool, arg: str, text: str) -> str:
 async def process(session, tool, arg: str, limits: Limits) -> tuple[int, int]:
     done = failed = 0
     last_error, repeats = None, 0
-    pending = await asyncio.to_thread(recon.pending_all)
+    pending = await asyncio.to_thread(db.pending_all)
     items = pending["items"]
     print(f"{pending['total']} pending request(s); processing {len(items)}.", flush=True)
     for n, summary in enumerate(items, 1):
@@ -235,11 +233,11 @@ async def process(session, tool, arg: str, limits: Limits) -> tuple[int, int]:
 
         # Queued ones are claimed first so two runners never work on the same request.
         # Ones already "processing" (e.g. a runner that crashed) are picked up as they are.
-        if summary["status"] == "queued" and not await asyncio.to_thread(recon.claim, summary["id"]):
+        if summary["status"] == "queued" and not await asyncio.to_thread(db.claim, summary["id"]):
             print(f"{label}: skipped, already taken", flush=True)
             continue
         try:
-            item = await asyncio.to_thread(recon.admin_detail, summary["id"])
+            item = await asyncio.to_thread(db.get_request, summary["id"])
             if item is None:
                 print(f"{label}: skipped, no longer exists", flush=True)
                 continue
@@ -249,12 +247,12 @@ async def process(session, tool, arg: str, limits: Limits) -> tuple[int, int]:
             await limits.wait_for_slot()
             limits.record(words)  # counted when sent: Phrasly counts the attempt even if it then fails
             result = await humanize(session, tool, arg, text)
-            await asyncio.to_thread(recon.set_result, item["id"], result)
+            await asyncio.to_thread(db.set_result, item["id"], result)
             done += 1
             print(f"{label}: done ({words:,} words; {limits.words_left_today:,} left today)", flush=True)
         except PermanentError as exc:
             failed += 1
-            await asyncio.to_thread(recon.set_failed, summary["id"], str(exc))
+            await asyncio.to_thread(db.set_failed, summary["id"], str(exc))
             print(f"{label}: FAILED, marked failed ({exc})", flush=True)
         except Exception as exc:  # keep going; it stays "processing" and is retried next run
             failed += 1
@@ -277,8 +275,8 @@ async def run() -> int:
     from mcp.client.streamable_http import streamable_http_client
 
     # This runner is one engine: count it in while it runs, and out again when it stops.
-    state = await asyncio.to_thread(engine_status.connect, "reconstructor", RUNNER_NAME)
-    print(f"Engine connected. Engines running: {state['engines']}.", flush=True)
+    engines = await asyncio.to_thread(db.engine_connect, RUNNER_NAME)
+    print(f"Engine connected. Engines running: {engines}.", flush=True)
     done = failed = 0
     try:
         print(f"Connecting to {SERVER_URL} …", flush=True)
@@ -300,8 +298,7 @@ async def run() -> int:
                 done, failed = await process(session, tool, arg, limits)
     finally:
         try:
-            state = await asyncio.to_thread(engine_status.disconnect, "reconstructor", RUNNER_NAME)
-            left = f"Engines running: {state['engines']}."
+            left = f"Engines running: {await asyncio.to_thread(db.engine_disconnect, RUNNER_NAME)}."
         except Exception as exc:  # still report the results; an admin can reset the count
             left = f"Could not record the disconnect ({type(exc).__name__}); reset the count on the System page."
         print(f"Engine disconnected. {left} {done} done, {failed} failed.", flush=True)

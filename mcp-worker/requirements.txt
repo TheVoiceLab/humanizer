@@ -1,0 +1,5 @@
+# Reconstructor worker (mcp-worker/). Install with:  pip install -r requirements.txt
+mcp>=2.3,<3            # Phrasly MCP client and OAuth sign-in
+httpx2>=2.14           # HTTP client the MCP SDK 2.x uses (also imported directly by the runner)
+mssql-python>=1.20     # Azure SQL driver (no ODBC install needed)
+python-dotenv>=1.0     # reads mcp-worker/.env

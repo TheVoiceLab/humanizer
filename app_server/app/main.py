@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -12,14 +13,14 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, credits as credit_store, deceptioner, engine_status, jobs, reconstructor_store as recon, users
+from . import auth, billing, credits as credit_store, draft_store, engine_status, evaluation, jobs, reconstructor_store as recon, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
 settings = get_settings()
 PAGES = Path(__file__).resolve().parents[1] / "pages"  # app_server/pages
 PRIVATE_PAGES = Path(__file__).resolve().parents[1] / "private_pages"  # served only through guarded routes
-HOME = "/app.html"  # where signed-in users land; "/" is the intro page
+HOME = "/workspace.html"  # where signed-in users land; "/" is the intro page
 
 app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
@@ -166,6 +167,14 @@ def app_page(_: dict = Depends(require_user)):
     return FileResponse(PAGES / "app.html")
 
 
+@app.get("/workspace.html", include_in_schema=False)
+def workspace_page(_: dict = Depends(require_user)):
+    # Sign-in required: the page reads the signed-in user's credit balance and checkout returns here.
+    response = FileResponse(PAGES / "workspace.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/admin", include_in_schema=False)
 def admin_page(_: dict = Depends(require_admin_page)):
     # Kept outside pages/ so the public static file server can never hand it out.
@@ -292,6 +301,175 @@ def credits(user: dict = Depends(api_user)):
                         headers={"Cache-Control": "no-store"})
 
 
+class RevisionIn(BaseModel):
+    """A revision the browser has not saved yet. The server gives it an id when it is stored."""
+    label: str = Field(max_length=200)
+    text: str = Field(max_length=200_000)
+    words: int = Field(ge=0, le=1_000_000)
+    at: int = Field(ge=0)  # milliseconds since the epoch, from the browser's clock
+
+
+class DraftIn(BaseModel):
+    title: str = Field(max_length=120)
+    text: str = Field(max_length=200_000)
+    updated: int = Field(ge=0)
+    revisions: list[RevisionIn] = Field(default_factory=list, max_length=30)  # only the unsaved ones
+
+
+def _owner(user: dict) -> str:
+    return user.get("userId") or users.user_id(user)
+
+
+@app.get("/api/drafts")
+def get_drafts(user: dict = Depends(api_user)):
+    try:
+        items = draft_store.list_drafts(_owner(user))
+    except draft_store.StorageError:
+        log.exception("Could not read the drafts")
+        raise HTTPException(503, "Your drafts are temporarily unavailable.")
+    return JSONResponse({"items": items}, headers={"Cache-Control": "no-store"})
+
+
+@app.put("/api/drafts/{draft_id}")
+def put_draft(draft_id: str, body: DraftIn, request: Request, user: dict = Depends(api_user)):
+    did = draft_store.valid_draft_id(draft_id)
+    if did is None:
+        raise HTTPException(422, "Bad draft id")
+    _json_post(request)
+    try:
+        draft = draft_store.save_draft(_owner(user), did, body.title, body.text, body.updated,
+                                       [r.model_dump() for r in body.revisions])
+    except draft_store.DraftNotFound:
+        raise HTTPException(404, "Draft not found")
+    except draft_store.StorageError:
+        log.exception("Could not save the draft")
+        raise HTTPException(503, "We couldn't save your draft. Please try again.")
+    return JSONResponse(draft, headers={"Cache-Control": "no-store"})
+
+
+@app.delete("/api/drafts/{draft_id}/revisions/{seq}")
+def remove_revision(draft_id: str, seq: int, user: dict = Depends(api_user)):
+    did = draft_store.valid_draft_id(draft_id)
+    if did is None or seq <= 0:
+        raise HTTPException(422, "Bad revision id")
+    try:
+        draft_store.delete_revision(_owner(user), did, seq)
+    except draft_store.StorageError:
+        log.exception("Could not delete the revision")
+        raise HTTPException(503, "We couldn't delete that revision. Please try again.")
+    return {"ok": True}
+
+
+@app.delete("/api/drafts/{draft_id}")
+def remove_draft(draft_id: str, user: dict = Depends(api_user)):
+    did = draft_store.valid_draft_id(draft_id)
+    if did is None:
+        raise HTTPException(422, "Bad draft id")
+    try:
+        draft_store.delete_draft(_owner(user), did)
+    except draft_store.StorageError:
+        log.exception("Could not delete the draft")
+        raise HTTPException(503, "We couldn't delete that draft. Please try again.")
+    return {"ok": True}
+
+
+class EvaluateIn(BaseModel):
+    draftId: str = Field(max_length=64)
+    text: str = Field(max_length=200_000)
+
+
+@app.post("/api/evaluate")
+def evaluate_draft(body: EvaluateIn, request: Request, user: dict = Depends(api_user)):
+    """Evaluate a saved draft with the user's team, store the result on the draft, and charge the team's price.
+    The charge is refunded if the model or the save fails."""
+    _json_post(request)
+    did = draft_store.valid_draft_id(body.draftId)
+    if did is None:
+        raise HTTPException(422, "Bad draft id")
+    if not evaluation.configured():
+        raise HTTPException(503, "Evaluation isn't connected yet.")
+    if not body.text.strip():
+        raise HTTPException(400, "Write some text to evaluate.")
+    owner = _owner(user)
+    try:
+        exists = draft_store.draft_exists(owner, did)
+    except draft_store.StorageError:
+        log.exception("Could not check the draft before evaluation")
+        raise HTTPException(503, "Your drafts are temporarily unavailable.")
+    if not exists:
+        raise HTTPException(409, "Save this draft once, then evaluate it.")
+    try:
+        profile = users.get_profile(user)
+    except Exception:
+        log.exception("Could not read the profile for evaluation")
+        raise HTTPException(503, "Your account is temporarily unavailable.")
+    doctor = users.get_doctor(profile)
+    cost = evaluation.cost_for(doctor, evaluation.word_count(body.text))
+    balance = profile.get("creditBalance")
+    charged = False
+    if cost:
+        try:
+            balance = users.charge_credits(user, cost)
+            charged = True
+        except users.InsufficientCredits:
+            raise HTTPException(402, f"This evaluation needs {cost} credit{'s' if cost != 1 else ''}. "
+                                     "Buy more credits to continue.")
+        except Exception:
+            log.exception("Charging credits for evaluation failed")
+            raise HTTPException(503, "We couldn't take the credits. Please try again.")
+    try:
+        metrics = evaluation.evaluate(body.text, doctor)
+    except evaluation.EvaluationError:
+        log.exception("Draft evaluation failed")
+        if charged:
+            try:
+                balance = users.refund_credits(user, cost)
+            except Exception:
+                log.exception("Refunding %s credits after a failed evaluation failed", cost)
+        raise HTTPException(502, "The evaluation didn't finish. You were not charged.")
+    evaluated_at = int(datetime.now(timezone.utc).timestamp() * 1000)
+    stored = {**metrics, "evaluatedAt": evaluated_at}
+    try:
+        draft_store.save_evaluation(owner, did, body.text, stored)
+    except (draft_store.StorageError, draft_store.DraftNotFound):
+        log.exception("Could not store the evaluation on the draft")
+        if charged:
+            try:
+                users.refund_credits(user, cost)
+            except Exception:
+                log.exception("Refunding %s credits after a failed save failed", cost)
+        raise HTTPException(503, "We couldn't save the evaluation. You were not charged.")
+    return JSONResponse({"doctor": doctor, "cost": cost, "balance": balance, "metrics": metrics,
+                         "evaluatedAt": evaluated_at},
+                        headers={"Cache-Control": "no-store"})
+
+
+class DoctorIn(BaseModel):
+    doctor: Literal["resident", "fellow", "attending", "chief"]
+
+
+@app.get("/api/doctor")
+def get_doctor(user: dict = Depends(api_user)):
+    """The diagnosis team the signed-in user picked, from their Cosmos profile (default: resident)."""
+    try:
+        profile = users.get_profile(user)
+    except Exception:
+        log.exception("Could not read the Cosmos doctor selection")
+        raise HTTPException(503, "Your diagnosis team is temporarily unavailable.")
+    return JSONResponse({"doctor": users.get_doctor(profile)}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/doctor")
+def set_doctor(body: DoctorIn, request: Request, user: dict = Depends(api_user)):
+    _json_post(request)
+    try:
+        users.set_doctor(user, body.doctor)
+    except Exception:
+        log.exception("Could not save the Cosmos doctor selection")
+        raise HTTPException(503, "We couldn't save your diagnosis team. Please try again.")
+    return {"doctor": body.doctor}
+
+
 @app.get("/api/credits/history")
 def credit_history(user: dict = Depends(api_user)):
     """The signed-in user's own credit purchases, newest first."""
@@ -333,6 +511,9 @@ def _stripe_call(fn, *args):
 
 class CreditCheckoutIn(BaseModel):
     amountCents: int  # which package; the server decides the credits, the browser's count is ignored
+    # Which of our pages Stripe sends the buyer back to. A fixed list (see credits.RETURN_PAGES),
+    # never a URL from the browser, so checkout can't be turned into a redirect to another site.
+    returnTo: Literal["app", "workspace"] = "app"
 
 
 class CreditConfirmIn(BaseModel):
@@ -349,7 +530,7 @@ def credit_checkout(body: CreditCheckoutIn, request: Request, user: dict = Depen
     """Start Stripe Checkout for a credit package; returns the URL to send the browser to."""
     _credits_ready()
     _json_post(request)
-    url = _stripe_call(credit_store.create_checkout, get_settings(), user, body.amountCents)
+    url = _stripe_call(credit_store.create_checkout, get_settings(), user, body.amountCents, body.returnTo)
     return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
 
 
@@ -433,44 +614,6 @@ def membership_portal(request: Request, user: dict = Depends(billing_user)):
     return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
 
 
-class RewriteIn(BaseModel):
-    # `text` is the app API shape; `inputTextBox` keeps compatibility with the extension payload.
-    text: str = Field("", max_length=60_000)
-    inputTextBox: str = Field("", max_length=60_000)
-
-
-def _deceptioner_detail(exc: deceptioner.DeceptionerError) -> str:
-    status = f" HTTP {exc.status}" if exc.status is not None else ""
-    detail = str(exc).strip() or "No response details were returned."
-    return f"Deceptioner response{status}: {detail}"
-
-
-@app.post("/api/rewrite")
-def rewrite(body: RewriteIn, request: Request, _: dict = Depends(api_user)):
-    """Correct grammar through the configured external writing provider."""
-    _json_post(request)
-    text = body.text.strip() or body.inputTextBox.strip()
-    if not text:
-        raise HTTPException(400, "Paste the text you want corrected.")
-
-    try:
-        result = deceptioner.correct(get_settings(), text)
-    except deceptioner.DeceptionerError as exc:
-        if exc.status == 429:
-            raise HTTPException(503, _deceptioner_detail(exc)) from exc
-        if exc.status in (401, 403):
-            raise HTTPException(503, _deceptioner_detail(exc)) from exc
-        if exc.status is None:
-            raise HTTPException(503, _deceptioner_detail(exc)) from exc
-        log.warning("Grammar-correction provider returned HTTP %s", exc.status)
-        raise HTTPException(502, _deceptioner_detail(exc)) from exc
-
-    return JSONResponse({
-        "status": "success",
-        "text": result["paraphrased_text"],
-        "paraphrased_text": result["paraphrased_text"],
-        "prev_paraphrased_text": result.get("prev_paraphrased_text"),
-    }, headers={"Cache-Control": "no-store"})
 
 
 # ---- Workspace tools: Reconstructor and Evaluator (batch queue), Stylizer and Descriptioner (instant) ----
@@ -648,88 +791,6 @@ def create_reconstructor(body: ReconstructorIn, request: Request, user: dict = D
     item["balance"] = balance
     log.info("Reconstructor request %s queued: %s credits charged to %s", item["id"], cost, user["id"])
     return JSONResponse(item, status_code=201, headers=_NO_STORE)
-
-
-@app.post("/api/reconstructor/requests/instant", status_code=201)
-def instant_reconstructor(body: ReconstructorIn, request: Request, user: dict = Depends(api_user)):
-    """Process a Reconstructor request immediately and save the completed result."""
-    _json_post(request)
-    text = body.text.strip()
-    if not text:
-        raise HTTPException(400, "Paste the text you want reconstructed.")
-
-    # Pay first: the credits are taken before any work, and only if the balance covers them.
-    cost = recon.credit_cost(len(text.split()))
-    try:
-        balance = users.charge_credits(user, cost)
-    except users.InsufficientCredits as exc:
-        have = f"You have {exc.balance:,}." if isinstance(exc.balance, int) else ""
-        raise HTTPException(402, f"This request needs {cost:,} credits. {have} "
-                                 "Buy more credits to continue.".replace("  ", " "))
-    except Exception:
-        log.exception("Charging credits failed")
-        raise HTTPException(503, "Your credit balance couldn't be checked. Please try again.")
-
-    item = None
-    refunded = False
-
-    def refund() -> None:
-        """Give the credits back when the request didn't produce a result. Runs at most once."""
-        nonlocal refunded, balance
-        if refunded:
-            return
-        refunded = True
-        try:
-            balance = users.refund_credits(user, cost)
-        except Exception:
-            log.exception("Refunding %s credits to %s failed", cost, user["id"])
-
-    def mark_failed(message: str) -> None:
-        refund()
-        if item is None:
-            return
-        try:
-            recon.set_failed(item["id"], message)
-        except recon.StorageError:
-            log.exception("Could not mark instant Reconstructor request failed")
-
-    try:
-        # Create the row first so the request is retained even when the provider fails.
-        item = _recon_guard(recon.create, user["id"], body.title, text, True)
-        if not _recon_guard(recon.claim, item["id"]):
-            raise HTTPException(503, "The request could not be started. Please try again.")
-
-        provider_result = deceptioner.correct(get_settings(), text)
-        saved = _recon_guard(recon.set_result, item["id"], provider_result["paraphrased_text"])
-        if saved is None:
-            raise HTTPException(503, "The result could not be saved. Please try again.")
-        # set_result already returned the saved request; it's done and paid for from here on.
-        detail = {k: v for k, v in saved.items() if k != "userId"}
-        detail["creditsCharged"] = cost
-        detail["balance"] = balance
-        log.info("Reconstructor request %s: %s credits charged to %s", item["id"], cost, user["id"])
-        return JSONResponse(detail, status_code=201, headers=_NO_STORE)
-    except recon.QueueFull:
-        refund()
-        raise HTTPException(429, f"You already have {recon.MAX_OPEN_PER_USER} open requests. "
-                                 "Wait for some to finish before adding more.")
-    except deceptioner.DeceptionerError as exc:
-        mark_failed(str(exc))
-        if exc.status == 429:
-            raise HTTPException(503, _deceptioner_detail(exc)) from exc
-        if exc.status in (401, 403):
-            raise HTTPException(503, _deceptioner_detail(exc)) from exc
-        if exc.status is None:
-            raise HTTPException(503, _deceptioner_detail(exc)) from exc
-        log.warning("Instant Reconstructor provider returned HTTP %s: %s", exc.status, str(exc))
-        raise HTTPException(502, str(exc)) from exc
-    except HTTPException as exc:
-        mark_failed(str(exc.detail))
-        raise
-    except Exception as exc:
-        mark_failed(f"Instant processing failed: {type(exc).__name__}: {exc}")
-        log.exception("Instant Reconstructor processing failed")
-        raise HTTPException(502, "Instant processing failed. Please try again.") from exc
 
 
 # ---- Admin: System page (Reconstructor tab) ----

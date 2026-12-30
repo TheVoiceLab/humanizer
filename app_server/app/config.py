@@ -44,6 +44,14 @@ class Settings(BaseSettings):
     cosmos_key: str = ""
     cosmos_database: str = "essay-doctor"
     cosmos_users_container: str = "users"
+    # Foundry (draft evaluation). One deployment per diagnosis tier. Names are Foundry deployment names;
+    # they are never sent to the browser. The endpoint and key come from FOUNDRY_OPENAI_ENDPOINT and FOUNDRY_API_KEY.
+    foundry_openai_endpoint: str = ""
+    foundry_api_key: str = ""
+    foundry_resident: str = "gpt-6-luna"
+    foundry_fellow: str = "DeepSeek-V4-Pro"
+    foundry_attending: str = "gpt-6.2-sol"
+    foundry_chief: str = "gpt-6.3-astra"
 
     # Azure SQL: one table per tool (Reconstructor first). SQL authentication.
     azure_sql_server: str = ""      # e.g. <server-name>.database.windows.net

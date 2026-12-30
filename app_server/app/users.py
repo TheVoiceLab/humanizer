@@ -28,6 +28,29 @@ def _container():
     return database.get_container_client(settings.cosmos_users_container)
 
 
+DOCTORS = ("resident", "fellow", "attending", "chief")
+DEFAULT_DOCTOR = "resident"
+
+
+def get_doctor(profile: dict) -> str:
+    """The doctor the user picked. Profiles created before this field existed use the default."""
+    value = profile.get("doctor")
+    return value if value in DOCTORS else DEFAULT_DOCTOR
+
+
+def set_doctor(identity: dict, doctor: str) -> None:
+    if doctor not in DOCTORS:
+        raise ValueError("unknown doctor")
+    container = _container()
+    if container is None:
+        raise RuntimeError("Cosmos DB is not configured")
+    uid = identity.get("userId") or user_id(identity)
+    container.patch_item(
+        item=uid, partition_key=uid,
+        patch_operations=[{"op": "set", "path": "/doctor", "value": doctor}],
+    )
+
+
 def ensure_profile(identity: dict) -> dict:
     """Create the profile on first login, or refresh identity fields on later logins."""
     container = _container()
@@ -48,6 +71,7 @@ def ensure_profile(identity: dict) -> dict:
             "email": identity.get("email"),
             "name": identity.get("name"),
             "creditBalance": 1000,
+            "doctor": DEFAULT_DOCTOR,
             "createdAt": timestamp,
             "lastLoginAt": timestamp,
         }

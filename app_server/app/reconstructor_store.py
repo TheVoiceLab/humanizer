@@ -56,6 +56,10 @@ BEGIN
             CONSTRAINT DF_ReconstructorRequests_UpdatedAt DEFAULT SYSUTCDATETIME();
     EXEC('UPDATE dbo.ReconstructorRequests SET UpdatedAt = COALESCE(FinishedAt, StartedAt, CreatedAt)');
 END
+-- Attempts: how many times a worker has taken the request (mcp-worker/taskrunner.py retries up to 3).
+IF COL_LENGTH('dbo.ReconstructorRequests', 'Attempts') IS NULL
+    ALTER TABLE dbo.ReconstructorRequests
+        ADD Attempts int NOT NULL CONSTRAINT DF_ReconstructorRequests_Attempts DEFAULT 0;
 """
 
 _SUMMARY_COLS = ("Seq, Id, Title, WordCount, Status, ErrorMessage, QueuedWhileOffline, CreatedAt, ExpectedBy, "

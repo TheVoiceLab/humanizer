@@ -1,11 +1,14 @@
-"""Client for the configured Deceptioner grammar-correction endpoint."""
+"""Client for the Deceptioner grammar-correction endpoint, used by the worker (not by the website).
+
+Standard library only. From a script in this folder:  import deceptioner
+"""
 from __future__ import annotations
 
 import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from .config import Settings
+URL = "https://deceptioner.site/no-signup-ping-api"
 
 
 class DeceptionerError(Exception):
@@ -16,11 +19,6 @@ class DeceptionerError(Exception):
         self.status = status
 
 
-def _url(settings: Settings) -> str:
-    return "https://deceptioner.site/no-signup-ping-api"
-    
-
-
 def _message(data: object, fallback: str) -> str:
     if isinstance(data, dict) and isinstance(data.get("msg"), str):
         message = data["msg"].strip()
@@ -29,16 +27,19 @@ def _message(data: object, fallback: str) -> str:
     return fallback
 
 
-def correct(settings: Settings, text: str) -> dict:
-    """Submit text using the payload built by another-sample/js/app.js."""
+def correct(settings: object, text: str) -> dict:
+    """Submit text using the payload built by another-sample/js/app.js.
+
+    `settings` is accepted for compatibility with existing callers and isn't used.
+    """
     payload = {
         "inputTextBox": text,
         "rangeSlider": "0.9",
-        "aiContentDetectorDropdown": "GPTZero.me",    
+        "aiContentDetectorDropdown": "GPTZero.me",
         "mode": "standard"
     }
     request = Request(
-        _url(settings),
+        URL,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "Accept": "application/json"},
         method="POST",

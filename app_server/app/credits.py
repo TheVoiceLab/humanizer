@@ -49,15 +49,19 @@ def _plain(obj) -> dict:
     return obj.to_dict() if hasattr(obj, "to_dict") else dict(obj)
 
 
-def create_checkout(s: Settings, user: dict, amount_cents: int) -> str:
-    """Stripe Checkout URL for one credit package."""
+# Pages a buyer can be sent back to after Checkout. Only these; the browser picks a key, not a URL.
+RETURN_PAGES = {"app": "/app.html", "workspace": "/workspace.html"}
+
+
+def create_checkout(s: Settings, user: dict, amount_cents: int, return_to: str = "app") -> str:
+    """Stripe Checkout URL for one credit package. return_to is a key of RETURN_PAGES."""
     if amount_cents not in PACKAGES_CENTS:
         raise CreditError("That credit package isn't available.")
     uid = user.get("userId")
     if not uid:
         raise CreditError("Please sign in again before buying credits.")
     credits = credits_for(amount_cents)
-    base = s.base_url.rstrip("/")
+    page = s.base_url.rstrip("/") + RETURN_PAGES.get(return_to, RETURN_PAGES["app"])
     metadata = {"kind": KIND, "user_id": uid, "credits": str(credits), "amount_cents": str(amount_cents)}
     session = stripe.checkout.Session.create(
         mode="payment",
@@ -76,8 +80,8 @@ def create_checkout(s: Settings, user: dict, amount_cents: int) -> str:
         customer_email=user.get("email") or None,
         metadata=metadata,
         payment_intent_data={"metadata": metadata},
-        success_url=f"{base}/app.html?credits=success&session_id={{CHECKOUT_SESSION_ID}}",
-        cancel_url=f"{base}/app.html?credits=cancelled",
+        success_url=f"{page}?credits=success&session_id={{CHECKOUT_SESSION_ID}}",
+        cancel_url=f"{page}?credits=cancelled",
         api_key=s.stripe_secret_key,
     )
     return session.url
