@@ -19,6 +19,9 @@
     <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">&#9790;</button>
     <button type="button" class="credit-pill" id="balance-pill" title="Your credits. Click for payment history" aria-haspopup="dialog"><span class="sr-only">Credits:</span><strong id="balance">&hellip;</strong>&nbsp;credits</button>
     <button type="button" class="button small" id="buy-credits" aria-haspopup="dialog">Buy credits</button>
+    <a class="button secondary small" href="/app.html">Quick tool mode</a>
+    <!-- POST only, like the tools page: another site can't sign a visitor out with a link -->
+    <form class="ws-signout" method="post" action="/logout"><button type="submit" class="button secondary small">Sign out</button></form>
   </div>
 </header>
 
@@ -86,7 +89,6 @@
       <input class="in editor-title" id="draft-title" maxlength="120" placeholder="Untitled draft" autocomplete="off">
       <div class="head-actions">
         <span class="hint" id="save-state">Saved</span>
-        <button type="button" class="button small evaluate" id="draft-evaluate">Evaluate</button>
         <button type="button" class="button small" id="draft-save">Save</button>
         <button type="button" class="button small delete" id="draft-delete">Delete draft</button>
         <button type="button" class="fold-btn" aria-expanded="true" aria-controls="editor-body" aria-label="Fold Editor"></button>
@@ -125,7 +127,10 @@
         </div>
       </div>
       <div class="panel-body" id="traits-body">
-        <p class="hint traits-status" id="traits-evaluated"></p>
+        <div class="traits-bar">
+          <p class="hint traits-status" id="traits-evaluated"></p>
+          <button type="button" class="button small evaluate" id="draft-evaluate">Evaluate</button>
+        </div>
         <dl class="traits" id="traits"></dl>
         <p class="hint traits-note">Estimates from the text itself. Arrows show the change from the last tool edit.</p>
       </div>
@@ -146,6 +151,7 @@
             <option value="style" disabled>Style Tool: Learn from the masters (coming soon)</option>
             <option value="describe" disabled>Description Tool: human written descriptions (coming soon)</option>
             <option value="plot" disabled>Plot Tool: try your story's events in a different order (coming soon)</option>
+            <option value="certify" disabled>No AI Certification: provide an official detector report (coming soon)</option>
           </select>
         </label>
 
@@ -222,8 +228,7 @@
         <div class="estimate" id="estimate" aria-live="polite">
           <div><span class="hint">Applies to</span><strong id="est-target">Whole draft</strong></div>
           <div><span class="hint">Cost</span><strong id="est-cost">0 credits</strong></div>
-          <div><span class="hint">Balance after</span><strong id="est-after">-</strong></div>
-        </div>
+          </div>
         <p class="form-msg error" id="tool-msg" hidden></p>
         <div class="form-actions"><button type="button" class="button" id="review">Review &amp; apply</button></div>
       </div>

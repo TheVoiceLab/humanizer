@@ -20,7 +20,7 @@ log = logging.getLogger("app_server")
 settings = get_settings()
 PAGES = Path(__file__).resolve().parents[1] / "pages"  # app_server/pages
 PRIVATE_PAGES = Path(__file__).resolve().parents[1] / "private_pages"  # served only through guarded routes
-HOME = "/workspace.html"  # where signed-in users land; "/" is the intro page
+HOME = "/mode.html"  # where signed-in users land: choose quick tool or workspace mode; "/" is the intro page
 
 app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
@@ -164,7 +164,17 @@ def ethics_page():
 
 @app.get("/app.html", include_in_schema=False)
 def app_page(_: dict = Depends(require_user)):
-    return FileResponse(PAGES / "app.html")
+    response = FileResponse(PAGES / "app.html")
+    response.headers["Cache-Control"] = "no-store"  # so header changes (e.g. the mode switch) show at once
+    return response
+
+
+@app.get("/mode.html", include_in_schema=False)
+def mode_page(_: dict = Depends(require_user)):
+    # After sign-in: choose quick tool mode (app.html) or workspace mode (workspace.html).
+    response = FileResponse(PAGES / "mode.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/workspace.html", include_in_schema=False)

@@ -29,11 +29,13 @@
 
   // ---- placeholder pricing (credits; 1 credit = 1 cent) ---------------------------------------
   const RATES = {
-    human: { light: 10, standard: 15, intensive: 25 }, // per 1,000 words
     style: 20,                                          // per 1,000 words
     describe: { short: 3, medium: 6, long: 10 },        // flat, per description
   };
   const perThousand = (words, rate) => (words > 0 ? Math.max(1, Math.ceil((words * rate) / 1000)) : 0);
+  // Human Voice Tool: 10 credits for every 500 words or part of 500 (1-500 = 10, 501-1000 = 20, 1001-1500 = 30).
+  // The same price for Light, Standard and Intensive.
+  const humanCost = (words) => (words > 0 ? Math.ceil(words / 500) * 10 : 0);
 
   // ---- text statistics ---------------------------------------------------------------------
   // The most common English words; anything else (4+ letters) counts as a rarer word.
@@ -873,7 +875,8 @@
   function plan() {
     const p = basePlan();
     const doc = doctor();
-    const cost = doc.multiplier === 0 || p.cost === 0 ? 0 : Math.ceil(p.cost * doc.multiplier);
+    // Flat-rate tools (external services, like the Human Voice Tool) ignore the diagnosis team's multiplier.
+    const cost = p.flat ? p.cost : doc.multiplier === 0 || p.cost === 0 ? 0 : Math.ceil(p.cost * doc.multiplier);
     return { ...p, doctor: doc, baseCost: p.cost, cost };
   }
 
@@ -884,7 +887,7 @@
     if (tool === "human") {
       const lvl = document.querySelector('input[name="human-level"]:checked').value;
       return { tool, name: "More Human", option: lvl[0].toUpperCase() + lvl.slice(1), where, words: targetWords,
-               cost: perThousand(targetWords, RATES.human[lvl]), rate: `${RATES.human[lvl]} credits / 1,000 words`, lvl };
+               cost: humanCost(targetWords), rate: "10 credits per 500 words (or part of 500)", flat: true, lvl };
     }
     if (tool === "style") {
       const sel = $("style-target");
@@ -900,11 +903,11 @@
   function paintEstimate() {
     const p = plan();
     $("est-target").textContent = p.where;
-    $("est-cost").textContent = p.doctor.multiplier === 0 ? "Always free"
+    $("est-cost").textContent = p.flat ? `${p.cost} credit${p.cost === 1 ? "" : "s"}`
+      : p.doctor.multiplier === 0 ? "Always free"
       : `${p.cost} credit${p.cost === 1 ? "" : "s"}${p.doctor.multiplier !== 1 ? ` (×${p.doctor.multiplier})` : ""}`;
-    const after = $("est-after");
-    after.textContent = balance === null ? "—" : (balance - p.cost).toLocaleString();
-    after.classList.toggle("over", balance !== null && p.cost > balance);
+    // Not enough credits: the cost turns red and Review & apply is disabled (below).
+    $("est-cost").classList.toggle("over", balance !== null && p.cost > balance);
     const msg = $("tool-msg");
     const problem = p.tool !== "describe" && !p.words ? "There's no text to change yet."
       : p.tool === "describe" && !$("desc-brief").value.trim() ? "Say what the description should show."
@@ -924,13 +927,16 @@
     const list = $("confirm-list");
     list.replaceChildren();
     const m = pending.doctor.multiplier;
-    const costText = m === 0 ? "Free"
-      : m === 1 ? `${pending.cost} credits`
-      : `${pending.baseCost} × ${m} = ${pending.cost} credits${pending.baseCost * m !== pending.cost ? " (rounded up)" : ""}`;
-    for (const [k, v] of [["Doctor", `${pending.doctor.name} (${m === 0 ? "free" : `×${m}`})`],
-                          ["Tool", `${pending.name} · ${pending.option}`], ["Applies to", pending.where],
-                          ["Base rate", pending.rate], ["Cost", costText],
-                          ["Balance after", balance === null ? "—" : (balance - pending.cost).toLocaleString()]]) {
+    // Flat-rate tools: just the price. Team-priced tools: the team, the base rate and the multiplied cost.
+    const rows = pending.flat
+      ? [["Tool", `${pending.name} · ${pending.option}`], ["Applies to", pending.where],
+         ["Price", `${pending.cost} credits (${pending.rate})`]]
+      : [["Doctor", `${pending.doctor.name} (${m === 0 ? "free" : `×${m}`})`],
+         ["Tool", `${pending.name} · ${pending.option}`], ["Applies to", pending.where],
+         ["Base rate", pending.rate],
+         ["Cost", m === 0 ? "Free" : m === 1 ? `${pending.cost} credits`
+           : `${pending.baseCost} × ${m} = ${pending.cost} credits${pending.baseCost * m !== pending.cost ? " (rounded up)" : ""}`]];
+    for (const [k, v] of rows) {
       const dt = document.createElement("dt"); dt.textContent = k;
       const dd = document.createElement("dd"); dd.textContent = v;
       list.append(dt, dd);
@@ -998,7 +1004,8 @@
       }
       editor.value = after;
       const charge = p.cost === 0 ? "free" : `${p.cost} credits (not charged)`;
-      lastChange = { before, label: `${p.name} (${p.option}) by ${p.doctor.name} · ${p.where.toLowerCase()} · ${charge}` };
+      const by = p.flat ? "" : ` by ${p.doctor.name}`; // flat-rate tools don't use the diagnosis team
+      lastChange = { before, label: `${p.name} (${p.option})${by} · ${p.where.toLowerCase()} · ${charge}` };
       $("last-change-text").textContent = `Applied ${lastChange.label}`;
       $("last-change").hidden = false;
       sel = { start: 0, end: 0 };
@@ -1007,7 +1014,7 @@
       markDirty();
       btn.textContent = "Review & apply";
       refresh();
-      commit(`${p.name} · ${p.option}${p.scoped ? " (selection)" : ""} · ${p.doctor.name}`);
+      commit(`${p.name} · ${p.option}${p.scoped ? " (selection)" : ""}${p.flat ? "" : ` · ${p.doctor.name}`}`);
       toast(after === before ? "Done. The demo found nothing to change in this text." : "Done. The characteristics now show the change.");
     }, 900);
   });

@@ -1,0 +1,12 @@
+/* Mode chooser (mode.html), shown after sign-in */
+.mode-card { max-width: 40rem; }
+.mode-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.9rem; margin: 1.2rem 0 0.8rem; }
+.mode-choice { display: grid; gap: 0.35rem; justify-items: start; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); text-align: left; text-decoration: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.mode-choice:hover { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.mode-choice:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.mode-choice strong { font-size: 1.05rem; }
+.mode-choice span:not(.mode-icon) { color: var(--muted); font-size: 0.9rem; }
+.mode-icon { font-size: 1.6rem; line-height: 1; }
+.mode-signout { margin: 0; }
+.mode-signout .back-link { border: 0; background: none; font: inherit; cursor: pointer; padding: 0; }
+@media (prefers-reduced-motion: reduce) { .mode-choice { transition: none; } }

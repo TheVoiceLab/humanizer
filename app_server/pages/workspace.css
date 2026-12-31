@@ -65,7 +65,9 @@
 .doctor-price.free { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok-ink); }
 
 /* Revisions */
-.traits-status { margin: 0; white-space: pre-line; }
+.traits-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.traits-bar .button { flex: none; }
+.traits-status { margin: 0; white-space: pre-line; min-width: 0; }
 /* Spinner inside a button while it is working. The label stays visible. */
 .btn-spinner { display: inline-block; width: 0.85rem; height: 0.85rem; margin-right: 0.45rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.15rem; animation: traits-spin 0.8s linear infinite; }
 .detail-value { padding: 0.1rem 0.6rem; border: 1px solid var(--brand); border-radius: 999px; background: var(--brand-soft); color: var(--brand-text); font: inherit; font-weight: 700; cursor: pointer; }
@@ -143,7 +145,7 @@
 .choice small { color: var(--muted); font-size: 0.75rem; }
 .choice input:checked + span { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 3px var(--brand-soft); }
 .choice input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
-.estimate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.estimate { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.5rem 1rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .estimate div { display: grid; gap: 0.1rem; }
 .estimate strong { font-size: 0.95rem; }
 .estimate .over { color: var(--error); }
@@ -154,6 +156,8 @@
 .button.evaluate:hover { background: var(--brand); color: #fff; }
 .button.delete { background: transparent; color: #b42318; border: 1px solid #b42318; }
 .button.delete:hover { background: #fdecea; color: #912018; }
+
+.ws-signout { margin: 0; display: inline-flex; }
 
 /* Delete draft confirmation */
 .button.danger { background: #b42318; color: #fff; }

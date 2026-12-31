@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var SIGNUP_URL = "/login/external?next=/workspace.html";
+  var SIGNUP_URL = "/login/external?next=/mode.html";
   var MIN_CHARS = 100;
   var MAX_CHARS = 20000;
   var MAX_FILE = 1024 * 1024;

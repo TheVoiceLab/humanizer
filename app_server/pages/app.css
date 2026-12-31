@@ -255,4 +255,6 @@
   .bench .panel { padding: 1.2rem; border-radius: 16px; }
   .field-pair { grid-template-columns: 1fr; }
 }
+/* Workspace mode is for computers: on phones the switch stays in the account menu, not the header */
+@media (max-width: 560px) { .mode-switch { display: none; } }
 @media (prefers-reduced-motion: reduce) { .tool-tab, .credit-pill, .credit-plus, .avatar-btn, .app-nav.is-ready .tab-indicator { transition: none; } }

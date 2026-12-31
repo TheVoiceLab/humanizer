@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a mode | Essay.Doctor</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/mode.css">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<meta name="color-scheme" content="light dark">
+<script src="/theme.js"></script>
+</head>
+<body>
+<!-- Shown after sign-in. Quick tool mode is app.html; workspace mode is workspace.html. -->
+<main class="login">
+  <div class="login-card mode-card">
+    <a class="logo-link" href="/"><h1 class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></h1></a>
+    <p class="headline">How do you want to work?</p>
+    <div class="mode-choices">
+      <a class="mode-choice" href="/app.html">
+        <span class="mode-icon" aria-hidden="true">&#128241;</span>
+        <strong>Quick tool mode</strong>
+        <span>One tool at a time. Works well on a phone.</span>
+      </a>
+      <a class="mode-choice" href="/workspace.html">
+        <span class="mode-icon" aria-hidden="true">&#128187;</span>
+        <strong>Workspace mode</strong>
+        <span>Drafts, revisions and your diagnosis team side by side. Best on a computer.</span>
+      </a>
+    </div>
+    <p class="hint">You can switch modes at any time from the menu.</p>
+    <form class="mode-signout" method="post" action="/logout"><button type="submit" class="back-link">Sign out</button></form>
+  </div>
+</main>
+</body>
+</html>

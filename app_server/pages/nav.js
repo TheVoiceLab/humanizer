@@ -13,7 +13,7 @@
         });
         if (!node) return;
         node.nodeValue = "Dashboard";
-        a.setAttribute("href", "/workspace.html");
+        a.setAttribute("href", "/mode.html");
       });
     })
     .catch(function () { /* stay on the signed-out buttons */ });
