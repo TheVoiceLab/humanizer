@@ -13,7 +13,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, credits as credit_store, draft_store, engine_status, evaluation, jobs, reconstructor_store as recon, users
+from . import auth, billing, credits as credit_store, draft_store, engine_status, evaluation, jobs, reconstructor_store as recon, tohuman, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -451,6 +451,52 @@ def evaluate_draft(body: EvaluateIn, request: Request, user: dict = Depends(api_
         raise HTTPException(503, "We couldn't save the evaluation. You were not charged.")
     return JSONResponse({"doctor": doctor, "cost": cost, "balance": balance, "metrics": metrics,
                          "evaluatedAt": evaluated_at},
+                        headers={"Cache-Control": "no-store"})
+
+
+def _public_response(raw: dict) -> dict:
+    """The part of the provider's reply that users may see. An allowlist, so the provider's ids,
+    remaining-word quota and any field added later never reach the browser."""
+    return {k: raw[k] for k in ("status", "processing_time", "scores", "unchanged") if k in raw}
+
+
+class HumanizeIn(BaseModel):
+    text: str = Field(max_length=200_000)
+    intensity: Literal["subtle", "medium", "heavy"] = "medium"
+
+
+@app.post("/api/humanize")
+def humanize_text(body: HumanizeIn, request: Request, user: dict = Depends(api_user)):
+    """Human Voice Tool: rewrite the text with ToHuman. Charges the flat price first, refunds it if ToHuman fails."""
+    _json_post(request)
+    if not get_settings().to_human_token:
+        raise HTTPException(503, "The Human Voice Tool isn't connected yet.")
+    if not body.text.strip():
+        raise HTTPException(400, "There's no text to change yet.")
+    if tohuman.word_count(body.text) > tohuman.MAX_WORDS:
+        raise HTTPException(400, f"Select {tohuman.MAX_WORDS:,} words or fewer and try again.")
+    cost = tohuman.price(body.text)  # 0 only when the text has no words (e.g. just numbers)
+    balance = None
+    if cost:
+        try:
+            balance = users.charge_credits(user, cost)
+        except users.InsufficientCredits:
+            raise HTTPException(402, f"This change needs {cost} credits. Buy more credits to continue.")
+        except Exception:
+            log.exception("Charging credits for the Human Voice Tool failed")
+            raise HTTPException(503, "We couldn't take the credits. Please try again.")
+    try:
+        result = tohuman.humanize(body.text, body.intensity)
+    except tohuman.ToHumanError as exc:
+        log.warning("Human Voice Tool failed: %s", exc)  # the message never contains a key
+        if cost:
+            try:
+                balance = users.refund_credits(user, cost)
+            except Exception:
+                log.exception("Refunding %s credits after a failed Human Voice call failed", cost)
+        raise HTTPException(502, "The Human Voice Tool didn't finish. You were not charged.")
+    return JSONResponse({"text": result["text"], "cost": cost, "balance": balance, "words": result["words"],
+                         "unchanged": result["unchanged"], "response": _public_response(result["raw"])},
                         headers={"Cache-Control": "no-store"})
 
 

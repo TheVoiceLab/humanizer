@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     cosmos_key: str = ""
     cosmos_database: str = "essay-doctor"
     cosmos_users_container: str = "users"
+    # ToHuman humanizer API keys (app/tohuman.py). In .env: TO_HUMAN_TOKEN=["key1","key2"], a JSON list.
+    to_human_token: list[str] = []
     # Foundry (draft evaluation). One deployment per diagnosis tier. Names are Foundry deployment names;
     # they are never sent to the browser. The endpoint and key come from FOUNDRY_OPENAI_ENDPOINT and FOUNDRY_API_KEY.
     foundry_openai_endpoint: str = ""

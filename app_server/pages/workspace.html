@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Doctor On Duty Kai 3.1.1 | Essay Doctor</title>
+<title>Doctor On Duty | Essay Doctor</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/workspace.css">
@@ -14,7 +14,7 @@
 <body class="app-page">
 <header class="app-top">
   <a class="logo-link" href="/" aria-label="Essay Doctor home"><span class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></span></a>
-  <div class="studio-title"><strong>Doctor On Duty</strong><span class="studio-badge" id="studio-badge">Kai 3.1.1 / Attending</span></div>
+  <div class="studio-title"><strong>Doctor On Duty</strong><span class="studio-badge" id="studio-badge">Dr. Kyler Min (Resident)</span></div>
   <div class="app-top-end">
     <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">&#9790;</button>
     <button type="button" class="credit-pill" id="balance-pill" title="Your credits. Click for payment history" aria-haspopup="dialog"><span class="sr-only">Credits:</span><strong id="balance">&hellip;</strong>&nbsp;credits</button>
@@ -160,9 +160,9 @@
           <p class="hint">Removes the patterns AI detectors look for, while keeping your meaning.</p>
           <fieldset class="choice-row">
             <legend>Strength</legend>
-            <label class="choice"><input type="radio" name="human-level" value="light"><span><strong>Light</strong><small>Word choice only</small></span></label>
-            <label class="choice"><input type="radio" name="human-level" value="standard" checked><span><strong>Standard</strong><small>Words and rhythm</small></span></label>
-            <label class="choice"><input type="radio" name="human-level" value="intensive"><span><strong>Intensive</strong><small>Deeper rewrite</small></span></label>
+            <label class="choice"><input type="radio" name="human-level" value="subtle"><span><strong>Subtle</strong><small>Gentle rewording, natural feel</small></span></label>
+            <label class="choice"><input type="radio" name="human-level" value="medium" checked><span><strong>Medium</strong><small>Balanced rewriting</small></span></label>
+            <label class="choice"><input type="radio" name="human-level" value="heavy"><span><strong>Heavy</strong><small>Strong transformation</small></span></label>
           </fieldset>
         </div>
 
@@ -231,6 +231,16 @@
           </div>
         <p class="form-msg error" id="tool-msg" hidden></p>
         <div class="form-actions"><button type="button" class="button" id="review">Review &amp; apply</button></div>
+
+        <!-- Result of the last Human Voice run -->
+        <div class="tool-result" id="human-result" hidden aria-live="polite">
+          <h3 class="tool-result-title">Human Voice result</h3>
+          <dl class="tool-result-list" id="human-result-list"></dl>
+          <details class="tool-result-raw">
+            <summary>Raw response</summary>
+            <pre id="human-result-raw"></pre>
+          </details>
+        </div>
       </div>
     </section>
   </div>
@@ -354,11 +364,11 @@
   <fieldset class="doctor-list">
     <legend class="sr-only">Doctor</legend>
     <label class="doctor">
-      <input type="radio" name="doctor" value="resident" data-multiplier="0" data-level="1" checked>
+      <input type="radio" name="doctor" value="resident" data-person="Dr. Kyler Min" data-multiplier="0" data-level="1" checked>
       <span class="doctor-card">
         <span class="doctor-icon" aria-hidden="true">🩺</span>
         <span class="doctor-text">
-          <strong>Resident</strong>
+          <strong>Resident</strong><small class="doctor-person">Dr. Kyler Min</small>
           <small>Basic. Runs the tools and gives each result a quick check.</small>
           <small class="doctor-bench">Language benchmark score <b>61.2</b>/100 · ranked <b>#57</b> of 1,242 models</small>
         </span>
@@ -366,11 +376,11 @@
       </span>
     </label>
     <label class="doctor">
-      <input type="radio" name="doctor" value="fellow" data-multiplier="0.5" data-level="2">
+      <input type="radio" name="doctor" value="fellow" data-person="Dr. David Alvarez" data-multiplier="0.5" data-level="2">
       <span class="doctor-card">
         <span class="doctor-icon" aria-hidden="true">📋</span>
         <span class="doctor-text">
-          <strong>Fellow</strong>
+          <strong>Fellow</strong><small class="doctor-person">Dr. David Alvarez</small>
           <small>The strategist. Lower on language scores, but a sharp reasoner: studies each result and fine-tunes how the tools are used, at half the Attending price.</small>
           <small class="doctor-bench">Language benchmark score <b>61</b>/100 · ranked <b>#58</b> of 1,242 models</small>
         </span>
@@ -378,11 +388,11 @@
       </span>
     </label>
     <label class="doctor">
-      <input type="radio" name="doctor" value="attending" data-multiplier="1" data-level="3">
+      <input type="radio" name="doctor" value="attending" data-person="Dr. Marcus Parker" data-multiplier="1" data-level="3">
       <span class="doctor-card">
         <span class="doctor-icon" aria-hidden="true">🧑‍⚕️</span>
         <span class="doctor-text">
-          <strong>Attending</strong>
+          <strong>Attending</strong><small class="doctor-person">Dr. Marcus Parker</small>
           <small>Advanced. Agents built on advanced language models analyze every result and adjust the tools until they get it right.</small>
           <small class="doctor-bench">Language benchmark score <b>85.3</b>/100 · ranked <b>#7</b> of 1,242 models</small>
         </span>
@@ -390,11 +400,11 @@
       </span>
     </label>
     <label class="doctor">
-      <input type="radio" name="doctor" value="chief" data-multiplier="2" data-level="4">
+      <input type="radio" name="doctor" value="chief" data-person="Dr. Samuel Foster" data-multiplier="2" data-level="4">
       <span class="doctor-card">
         <span class="doctor-icon" aria-hidden="true">👑</span>
         <span class="doctor-text">
-          <strong>Chief of Medicine</strong>
+          <strong>Chief of Medicine</strong><small class="doctor-person">Dr. Samuel Foster</small>
           <small>Most powerful. Frontier models analyze every result in depth and find the best way to use the tools, for the hardest cases.</small>
           <small class="doctor-bench">Language benchmark score <b>95.4</b>/100 · ranked <b>#1</b> of 1,242 models</small>
         </span>

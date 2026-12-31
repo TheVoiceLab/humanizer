@@ -519,16 +519,18 @@
     const words = wordsOf(editor.value).length;
     return Math.max(1, Math.ceil((words / 1000 + 1) * m));
   }
+  // e.g. "5 credits (Chief of Medicine)" or "Free (Resident)": the price of the next evaluation and the team doing it.
   function evalCostText() {
     const c = evalCost();
-    return c === 0 ? "free with Resident" : `${c} credit${c === 1 ? "" : "s"}`;
+    const team = doctor().name;
+    return c === 0 ? `Free (${team})` : `${c} credit${c === 1 ? "" : "s"} (${team})`;
   }
   function paintEvalCost() {
     const d = active();
     if (!d) { $("traits-evaluated").textContent = ""; return; }
-    const when = d.evaluation ? `Evaluated ${hhmm(d.evaluatedAtMs)}` : "Not evaluated yet";
+    const when = d.evaluation ? `Last Evaluated at: ${hhmm(d.evaluatedAtMs)}` : "Not evaluated yet";
     const stale = d.evaluation && d.evaluatedText !== editor.value ? " · text changed since" : "";
-    $("traits-evaluated").textContent = `${when}${stale}\nEvaluate: ${evalCostText()}`;
+    $("traits-evaluated").textContent = `${when}${stale}\nNew Evaluation: ${evalCostText()}`;
   }
   // A spinner inside a button while it works. The caller sets the label and the disabled state.
   function setBusy(btn, on) {
@@ -831,9 +833,10 @@
   function paintDoctor() {
     const card = (doctorInputs.find((x) => x.checked) || fallbackDoctor()).closest(".doctor");
     $("doctor-current-icon").textContent = card.querySelector(".doctor-icon").textContent;
-    const name = card.querySelector("strong").textContent;
-    $("doctor-current-name").textContent = name;
-    $("studio-badge").textContent = `Kai 3.1.1 / ${name}`;
+    const name = card.querySelector("strong").textContent;            // the tier, e.g. "Resident"
+    const person = card.querySelector('input[name="doctor"]').dataset.person || ""; // e.g. "Dr. Kyler Min"
+    $("doctor-current-name").textContent = person ? `${person} · ${name}` : name;
+    $("studio-badge").textContent = person ? `${person} (${name})` : name;  // the doctor on duty
     // Experience meter: dots fill up to the team's level (1 Resident … 4 Chief of Medicine).
     const input = card.querySelector('input[name="doctor"]');
     const lvl = Number(input.dataset.level) || 1;
@@ -886,7 +889,7 @@
     const where = scoped ? `Selected text (${targetWords} words)` : `Whole draft (${targetWords} words)`;
     if (tool === "human") {
       const lvl = document.querySelector('input[name="human-level"]:checked').value;
-      return { tool, name: "More Human", option: lvl[0].toUpperCase() + lvl.slice(1), where, words: targetWords,
+      return { tool, name: "Human Voice", option: lvl[0].toUpperCase() + lvl.slice(1), where, words: targetWords,
                cost: humanCost(targetWords), rate: "10 credits per 500 words (or part of 500)", flat: true, lvl };
     }
     if (tool === "style") {
@@ -910,6 +913,7 @@
     $("est-cost").classList.toggle("over", balance !== null && p.cost > balance);
     const msg = $("tool-msg");
     const problem = p.tool !== "describe" && !p.words ? "There's no text to change yet."
+      : p.tool === "human" && p.words > 2000 ? "The Human Voice Tool takes up to 2,000 words. Select part of your draft."
       : p.tool === "describe" && !$("desc-brief").value.trim() ? "Say what the description should show."
       : balance !== null && p.cost > balance ? "Not enough credits for this change." : "";
     msg.textContent = problem;
@@ -930,7 +934,7 @@
     // Flat-rate tools: just the price. Team-priced tools: the team, the base rate and the multiplied cost.
     const rows = pending.flat
       ? [["Tool", `${pending.name} · ${pending.option}`], ["Applies to", pending.where],
-         ["Price", `${pending.cost} credits (${pending.rate})`]]
+         ["Price", `${pending.cost} credits (${wordBand(pending.words)} words)`]]
       : [["Doctor", `${pending.doctor.name} (${m === 0 ? "free" : `×${m}`})`],
          ["Tool", `${pending.name} · ${pending.option}`], ["Applies to", pending.where],
          ["Base rate", pending.rate],
@@ -941,7 +945,9 @@
       const dd = document.createElement("dd"); dd.textContent = v;
       list.append(dt, dd);
     }
-    $("confirm-note").textContent = "Preview: this applies a demo change and no credits are charged. You can undo it.";
+    $("confirm-note").textContent = pending.tool === "human"
+      ? `The ${pending.scoped ? "selected text is" : "whole draft is"} rewritten and the credits are charged. If the rewrite fails, you are not charged. You can undo the change.`
+      : "Preview: this applies a demo change and no credits are charged. You can undo it.";
     dialog.showModal();
   });
   for (const id of ["confirm-close", "confirm-cancel"]) $(id).addEventListener("click", () => dialog.close());
@@ -960,8 +966,8 @@
   function demoTransform(p, text) {
     if (p.tool === "human") {
       let out = apply(text, SWAPS);
-      if (p.lvl !== "light") out = splitLong(out);
-      if (p.lvl === "intensive") out = apply(out, CONTRACT);
+      if (p.lvl !== "subtle") out = splitLong(out);
+      if (p.lvl === "heavy") out = apply(out, CONTRACT);
       return out;
     }
     if (p.tool === "style") return p.target === "academic" ? apply(text, EXPAND) : splitLong(apply(apply(text, SWAPS), CONTRACT));
@@ -981,29 +987,85 @@
   }
 
   let lastChange = null;
-  $("confirm-apply").addEventListener("click", () => {
+  // The Human Voice Tool asks the server (which charges the credits) for the new text.
+  // It rewrites the selected text, or the whole draft when nothing is selected.
+  async function humanizeText(text, intensity) {
+    const res = await fetch("/api/humanize", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, intensity }),
+    });
+    if (res.status === 401) { location.href = "/login?next=/workspace.html"; throw new Error("Please sign in again."); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "The Human Voice Tool didn't finish. You were not charged.");
+    return data;
+  }
+
+  // The 500-word band a word count falls in, e.g. 1 to 500 -> "1-500", 600 -> "501-1,000".
+  function wordBand(words) {
+    const block = Math.max(1, Math.ceil(words / 500));
+    return `${((block - 1) * 500 + 1).toLocaleString()}-${(block * 500).toLocaleString()}`;
+  }
+
+  // The result of the last Human Voice run: the main fields, and the raw JSON under "Raw response".
+  function showHumanResult(r, cost) {
+    const box = $("human-result");
+    if (!r || typeof r !== "object") { box.hidden = true; return; }
+    const ratio = r.scores && typeof r.scores.change_ratio === "number" ? `${Math.round(r.scores.change_ratio * 100)}%` : "-";
+    const rows = [
+      ["Status", r.status || "-"],
+      ["Text changed", r.unchanged ? "No, returned unchanged" : `Yes (${ratio} of the text)`],
+      ["Processing time", typeof r.processing_time === "number" ? `${r.processing_time.toFixed(1)} s` : "-"],
+      ["Credits used", cost ? `${cost}` : "0"],
+    ];
+    const list = $("human-result-list");
+    list.replaceChildren();
+    for (const [k, v] of rows) {
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd"); dd.textContent = v;
+      list.append(dt, dd);
+    }
+    $("human-result-raw").textContent = JSON.stringify(r, null, 2);
+    box.hidden = false;
+  }
+
+  $("confirm-apply").addEventListener("click", async () => {
     dialog.close();
     const p = pending;
     const btn = $("review");
     btn.disabled = true;
     btn.textContent = "Working…";
-    setTimeout(() => {
+    setBusy(btn, true);
+    editor.readOnly = true; // the text can't change while a tool works on it
+    try {
       const before = editor.value;
-      previous = analyze(before);
       const { start, end } = p.sel;
       let after;
-      if (p.tool === "describe") {
-        const at = p.scoped ? start : (editor.selectionStart || before.length);
-        const stop = p.scoped ? end : at;
-        const insert = (at > 0 && !/\s$/.test(before.slice(0, at)) ? "\n\n" : "") + demoTransform(p, "") + "\n\n";
-        after = before.slice(0, at) + insert + before.slice(stop);
-      } else if (p.scoped) {
-        after = before.slice(0, start) + demoTransform(p, before.slice(start, end)) + before.slice(end);
+      let charge;
+      if (p.tool === "human") {
+        // Real rewrite: the selected text, or the whole draft when nothing is selected.
+        const data = await humanizeText(p.scoped ? before.slice(start, end) : before, p.lvl);
+        if (typeof data.balance === "number") { balance = data.balance; paintBalance(); }
+        after = p.scoped ? before.slice(0, start) + data.text + before.slice(end) : data.text;
+        charge = data.cost ? `${data.cost} credits` : "free";
+        p.unchanged = Boolean(data.unchanged); // nothing was changed (common on very short text)
+        showHumanResult(data.response, data.cost);
       } else {
-        after = demoTransform(p, before);
+        // Style and Description are still demos: a small local change, nothing charged.
+        await new Promise((ok) => setTimeout(ok, 900));
+        charge = p.cost === 0 ? "free" : `${p.cost} credits (not charged)`;
+        if (p.tool === "describe") {
+          const at = p.scoped ? start : (editor.selectionStart || before.length);
+          const stop = p.scoped ? end : at;
+          const insert = (at > 0 && !/\s$/.test(before.slice(0, at)) ? "\n\n" : "") + demoTransform(p, "") + "\n\n";
+          after = before.slice(0, at) + insert + before.slice(stop);
+        } else if (p.scoped) {
+          after = before.slice(0, start) + demoTransform(p, before.slice(start, end)) + before.slice(end);
+        } else {
+          after = demoTransform(p, before);
+        }
       }
+      previous = analyze(before);
       editor.value = after;
-      const charge = p.cost === 0 ? "free" : `${p.cost} credits (not charged)`;
       const by = p.flat ? "" : ` by ${p.doctor.name}`; // flat-rate tools don't use the diagnosis team
       lastChange = { before, label: `${p.name} (${p.option})${by} · ${p.where.toLowerCase()} · ${charge}` };
       $("last-change-text").textContent = `Applied ${lastChange.label}`;
@@ -1012,11 +1074,19 @@
       scope = "all";
       editor.classList.remove("flash"); void editor.offsetWidth; editor.classList.add("flash");
       markDirty();
-      btn.textContent = "Review & apply";
-      refresh();
       commit(`${p.name} · ${p.option}${p.scoped ? " (selection)" : ""}${p.flat ? "" : ` · ${p.doctor.name}`}`);
-      toast(after === before ? "Done. The demo found nothing to change in this text." : "Done. The characteristics now show the change.");
-    }, 900);
+      toast(p.tool === "human"
+        ? (p.unchanged ? `Done (${charge}). The Human Voice Tool found nothing to change. Try a longer passage or a stronger setting.`
+          : `Done. ${p.scoped ? "The selected text" : "Your draft"} was rewritten (${charge}).`)
+        : after === before ? "Done. The demo found nothing to change in this text." : "Done. The characteristics now show the change.");
+    } catch (e) {
+      toast(e.message); // the draft is unchanged
+    } finally {
+      editor.readOnly = false;
+      setBusy(btn, false);
+      btn.textContent = "Review & apply";
+      refresh(); // also re-enables Review & apply when the draft allows it
+    }
   });
 
   $("undo").addEventListener("click", () => {

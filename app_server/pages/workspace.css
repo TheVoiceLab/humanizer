@@ -1,6 +1,6 @@
 /* Draft Studio (workspace.html). Colours come from style.css variables, so light and dark both work. */
 .studio-title { display: flex; align-items: center; gap: 0.6rem; justify-self: center; font-size: 1.05rem; }
-.studio-badge { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.studio-badge { padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 0.78rem; font-weight: 700; }
 .studio-editor > .panel-body { display: grid; gap: 0.85rem; }
 .studio-preview-note { margin: 0.25rem 2rem 0; padding: 0.6rem 0.9rem; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 0.85rem; }
 
@@ -57,6 +57,7 @@
 .doctor-level .dots i.on { background: var(--brand); }
 .doctor-text { display: grid; gap: 0.1rem; min-width: 0; }
 .doctor-text small { color: var(--muted); font-size: 0.75rem; }
+.doctor-text .doctor-person { color: var(--ink); font-size: 0.82rem; font-weight: 600; }
 .doctor-text .doctor-bench { margin-top: 0.15rem; color: var(--ink); font-size: 0.74rem; }
 .doctor-text .doctor-bench b { color: var(--brand-text); }
 .doctor-source { margin: 0.75rem 0 0; font-size: 0.75rem; }
@@ -65,6 +66,14 @@
 .doctor-price.free { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok-ink); }
 
 /* Revisions */
+/* Human Voice result panel, under Review & apply */
+.tool-result { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.tool-result-title { margin: 0; font-size: 0.9rem; }
+.tool-result-list { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.9rem; font-size: 0.86rem; }
+.tool-result-list dt { color: var(--muted); }
+.tool-result-list dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tool-result-raw summary { cursor: pointer; color: var(--brand-text); font-size: 0.82rem; }
+.tool-result-raw pre { margin: 0.4rem 0 0; padding: 0.6rem; max-height: 16rem; overflow: auto; border-radius: 8px; background: var(--card); font-size: 0.76rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .traits-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .traits-bar .button { flex: none; }
 .traits-status { margin: 0; white-space: pre-line; min-width: 0; }
