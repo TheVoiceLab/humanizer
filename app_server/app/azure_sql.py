@@ -30,7 +30,8 @@ def connect():
         except mssql_python.Error as exc:
             last = exc
             text = str(exc)
-            if "40613" in text or "not currently available" in text.lower():
+            # 40613 = database waking up; a TCP timeout (258) also happens while a paused database resumes.
+            if "40613" in text or "not currently available" in text.lower() or "timeout" in text.lower():
                 time.sleep(5 * (attempt + 1))
                 continue
             break

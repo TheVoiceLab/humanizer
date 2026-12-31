@@ -36,6 +36,10 @@
   // Human Voice Tool: 10 credits for every 500 words or part of 500 (1-500 = 10, 501-1000 = 20, 1001-1500 = 30).
   // The same price for Light, Standard and Intensive.
   const humanCost = (words) => (words > 0 ? Math.ceil(words / 500) * 10 : 0);
+  // AI Detector Report: 25 credits per 500 words or part of 500, at most 10,000 words (matches app/detector.py).
+  const detectCost = (words) => (words > 0 ? Math.ceil(words / 500) * 25 : 0);
+  const DETECT_MAX_WORDS = 10000;
+  const DETECTOR_NAMES = { pangram: "Pangram", gptzero: "GPTZero" };
 
   // ---- text statistics ---------------------------------------------------------------------
   // The most common English words; anything else (4+ letters) counts as a rarer word.
@@ -272,11 +276,12 @@
   const revisionsOf = (d) => (d.revisions ||= []);
 
   /** Snapshot the draft's text, unless it's the same as the newest snapshot. */
-  function addRevision(label, text = editor.value) {
+  function addRevision(label, text = editor.value, force = false) {
     const d = active();
     if (!d) return false; // no draft open
     const revs = revisionsOf(d);
-    if (revs.length && revs[revs.length - 1].text === text) return false;
+    // `force` (AI checks) records the revision even when the text matches the newest one, so the check is listed.
+    if (!force && revs.length && revs[revs.length - 1].text === text) return false;
     revs.push({ at: Date.now(), label, text, words: wordsOf(text).length });
     if (revs.length > MAX_REVISIONS) revs.splice(0, revs.length - MAX_REVISIONS);
     setDirty();
@@ -510,27 +515,22 @@
     }
   });
 
-  // Evaluate is separate from Save. It sends the text to the server, which asks the model for the user's
-  // diagnosis team and charges that team's price. The draft is not saved by Evaluate.
-  // (words / 1000 + 1) × the team's multiplier, rounded up. Resident is free. The server charges the same amount.
-  function evalCost() {
-    const m = doctor().multiplier;
-    if (m === 0) return 0;
-    const words = wordsOf(editor.value).length;
-    return Math.max(1, Math.ceil((words / 1000 + 1) * m));
+  // Evaluate is separate from Save. The user picks who evaluates; the server runs that doctor's model and
+  // charges the price. The draft is not saved by Evaluate.
+  // Price: per started 1,000 words, × the engine's rate (Basic 0, Alternative 0.5, Advanced 1, Premium 2),
+  // rounded up, at least 1 for a paid doctor. The server charges the same amount.
+  function evalCost(multiplier) {
+    if (multiplier === 0) return 0;
+    const thousands = Math.ceil(wordsOf(editor.value).length / 1000);
+    return Math.max(1, Math.ceil(thousands * multiplier));
   }
-  // e.g. "5 credits (Chief of Medicine)" or "Free (Resident)": the price of the next evaluation and the team doing it.
-  function evalCostText() {
-    const c = evalCost();
-    const team = doctor().name;
-    return c === 0 ? `Free (${team})` : `${c} credit${c === 1 ? "" : "s"} (${team})`;
-  }
+  const creditsText = (c) => (c === 0 ? "Free" : `${c} credit${c === 1 ? "" : "s"}`);
   function paintEvalCost() {
     const d = active();
     if (!d) { $("traits-evaluated").textContent = ""; return; }
     const when = d.evaluation ? `Last Evaluated at: ${hhmm(d.evaluatedAtMs)}` : "Not evaluated yet";
     const stale = d.evaluation && d.evaluatedText !== editor.value ? " · text changed since" : "";
-    $("traits-evaluated").textContent = `${when}${stale}\nNew Evaluation: ${evalCostText()}`;
+    $("traits-evaluated").textContent = `${when}${stale}`; // the price is its own blue line under this
   }
   // A spinner inside a button while it works. The caller sets the label and the disabled state.
   function setBusy(btn, on) {
@@ -547,21 +547,28 @@
     $("traits-evaluated").classList.toggle("evaluating", on);
     $("traits-body").classList.toggle("evaluating", on);
   }
-  $("draft-evaluate").addEventListener("click", async () => {
+  // Evaluate opens the "Who should evaluate your draft?" pop-up; its Evaluate button runs runEvaluate().
+  $("draft-evaluate").addEventListener("click", () => {
     const d = active();
     if (!d) return;
     if (!d.onServer) { toast("Save this draft once, then evaluate it."); return; }
+    openEvaluatePicker();
+  });
+  async function runEvaluate(doctorId) {
+    const d = active();
+    if (!d) return;
     const btn = $("draft-evaluate");
     const text = editor.value;
     btn.disabled = true;
     btn.textContent = "Evaluating…";
     setBusy(btn, true);
     setEvaluating(true);
-    $("traits-evaluated").textContent = "Evaluating with your diagnosis team…";
+    $("traits-evaluated").textContent = "Evaluating…";
     try {
       const res = await fetch("/api/evaluate", {
         method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draftId: d.id, text }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ draftId: d.id, text, doctor: doctorId }),
       });
       if (res.status === 401) { location.href = "/login?next=/workspace.html"; return; }
       const data = await res.json().catch(() => ({}));
@@ -573,7 +580,7 @@
       d.evaluatedText = text; // the server has stored it on the draft; Save does not touch it
       paintTraits();
       paintEstimate();
-      toast(data.cost ? `Evaluated. ${data.cost} credit${data.cost === 1 ? "" : "s"} used.` : "Evaluated. Free with Resident.");
+      toast(data.cost ? `Evaluated. ${data.cost} credit${data.cost === 1 ? "" : "s"} used.` : "Evaluated. Free with Basic.");
     } catch (e) {
       toast(e.message);
     } finally {
@@ -583,7 +590,7 @@
       btn.disabled = !active();
       paintEvalCost();
     }
-  });
+  }
 
   $("draft-new").addEventListener("click", () => {
     const d = { id: crypto.randomUUID(), title: "", text: "", updated: Date.now() };
@@ -681,11 +688,17 @@
   function showTool(repaint = true) {
     tool = toolSelect.value;
     for (const pane of document.querySelectorAll(".tool-pane")) pane.hidden = pane.dataset.tool !== tool;
+    $("review").textContent = reviewLabel();
     if (repaint) refresh();
   }
+  // The AI Detector Report's button names the selected detector, e.g. "Connect Pangram".
+  const detectorName = () => DETECTOR_NAMES[(document.querySelector('input[name="detector"]:checked') || {}).value] || "detector";
+  const reviewLabel = () => (tool === "detect" ? `Connect ${detectorName()}` : "Review & apply");
   toolSelect.addEventListener("change", () => showTool());
   showTool(false); // the first refresh happens when the draft opens, below
-  for (const el of document.querySelectorAll("#p-human input, #p-style select, #p-describe select, #p-describe input")) {
+  // Back/forward and reloads can restore the dropdown without a change event; match the pane to it.
+  window.addEventListener("pageshow", () => { if (toolSelect.value !== tool) showTool(); });
+  for (const el of document.querySelectorAll("#p-human input, #p-detect input, #p-style select, #p-describe select, #p-describe input")) {
     el.addEventListener("input", paintEstimate);
     el.addEventListener("change", paintEstimate);
   }
@@ -805,7 +818,7 @@
     });
   }
 
-  // ---- Choose your Doctor: multiplies every tool's base cost (Resident 0 = free, Attending ×1, Chief ×2) ----
+  // ---- Evaluation engine: Basic (free), Alternative ×0.5, Advanced ×1, Premium ×2. Internal ids: resident, fellow, attending, chief ----
   const doctorInputs = [...document.querySelectorAll('input[name="doctor"]')];
   const fallbackDoctor = () => doctorInputs.find((x) => x.value === "attending") || doctorInputs[0];
   // The chosen team is stored on the user's Cosmos profile. The page starts on resident until the server answers.
@@ -829,51 +842,42 @@
     const i = doctorInputs.find((x) => x.checked) || fallbackDoctor();
     return { id: i.value, name: i.closest(".doctor").querySelector("strong").textContent, multiplier: Number(i.dataset.multiplier) };
   };
-  // The panel title shows the doctor in charge: icon, name and price, copied from the chosen card.
+  // In the "Who should evaluate your draft?" pop-up, each card shows its price for this draft, and the
+  // Evaluate button names the chosen doctor and the price.
   function paintDoctor() {
-    const card = (doctorInputs.find((x) => x.checked) || fallbackDoctor()).closest(".doctor");
-    $("doctor-current-icon").textContent = card.querySelector(".doctor-icon").textContent;
-    const name = card.querySelector("strong").textContent;            // the tier, e.g. "Resident"
-    const person = card.querySelector('input[name="doctor"]').dataset.person || ""; // e.g. "Dr. Kyler Min"
-    $("doctor-current-name").textContent = person ? `${person} · ${name}` : name;
-    $("studio-badge").textContent = person ? `${person} (${name})` : name;  // the doctor on duty
-    // Experience meter: dots fill up to the team's level (1 Resident … 4 Chief of Medicine).
-    const input = card.querySelector('input[name="doctor"]');
-    const lvl = Number(input.dataset.level) || 1;
-    const meter = $("doctor-current-level");
-    const dots = meter.querySelectorAll(".dots i");
-    dots.forEach((d, n) => d.classList.toggle("on", n < lvl));
-    meter.setAttribute("aria-label", `Experience level ${lvl} of ${dots.length}`);
-    const price = $("doctor-current-price");
-    const src = card.querySelector(".doctor-price");
-    price.textContent = src.textContent;
-    price.classList.toggle("free", src.classList.contains("free"));
+    for (const i of doctorInputs) {
+      const price = i.closest(".doctor").querySelector(".doctor-price");
+      const c = evalCost(Number(i.dataset.multiplier));
+      price.textContent = creditsText(c);
+      price.classList.toggle("free", c === 0);
+    }
+    const chosen = doctorInputs.find((x) => x.checked) || fallbackDoctor();
+    const tier = chosen.closest(".doctor").querySelector("strong").textContent; // e.g. "Advanced"
+    $("doctor-evaluate").textContent = `Evaluate with ${tier} · ${creditsText(evalCost(Number(chosen.dataset.multiplier)))}`;
   }
   const doctorDialog = $("doctor-dialog");
-  $("doctor-change").addEventListener("click", () => {
+  function openEvaluatePicker() {
+    paintDoctor(); // prices depend on the draft's current length
     doctorDialog.showModal();
     (doctorInputs.find((x) => x.checked) || doctorInputs[0]).focus(); // keyboard users start on the current one
-  });
-  $("doctor-dialog-close").addEventListener("click", () => doctorDialog.close());
+  }
+  for (const id of ["doctor-dialog-close", "doctor-cancel"]) $(id).addEventListener("click", () => doctorDialog.close());
+  // Picking a card only selects it (and remembers it for next time); the Evaluate button runs the evaluation,
+  // so moving through the cards with the arrow keys never charges credits.
   for (const i of doctorInputs) {
-    i.addEventListener("change", async () => {
+    i.addEventListener("change", () => {
       paintDoctor();
       paintEstimate();
-      paintEvalCost();
-      doctorDialog.close();
-      try {
-        await saveDoctor(i.value);
-        toast(`${doctor().name} team is now on your case.`);
-      } catch {
-        toast("Couldn't save your diagnosis team. Please try again.");
-      }
+      saveDoctor(i.value).catch(() => {}); // only a default for next time; the evaluation sends the choice itself
     });
-    // Clicking the doctor who is already chosen fires no "change", so close the pop-up for that too.
-    i.closest(".doctor").addEventListener("click", () => { if (i.checked) setTimeout(() => doctorDialog.close(), 0); });
   }
-  paintDoctor();
+  $("doctor-evaluate").addEventListener("click", () => {
+    const chosen = doctorInputs.find((x) => x.checked) || fallbackDoctor();
+    doctorDialog.close();
+    runEvaluate(chosen.value);
+  });
 
-  /** The chosen tool's cost at the Attending rate (×1), then the doctor's multiplier on top.
+  /** The chosen tool's cost at the Advanced rate (×1), then the engine's multiplier on top.
       Credits are whole numbers, so a fraction (e.g. ×0.5 of 3 = 1.5) rounds up; free stays 0. */
   function plan() {
     const p = basePlan();
@@ -889,8 +893,15 @@
     const where = scoped ? `Selected text (${targetWords} words)` : `Whole draft (${targetWords} words)`;
     if (tool === "human") {
       const lvl = document.querySelector('input[name="human-level"]:checked').value;
-      return { tool, name: "Human Voice", option: lvl[0].toUpperCase() + lvl.slice(1), where, words: targetWords,
+      return { tool, name: "AI Traits Remover", option: lvl[0].toUpperCase() + lvl.slice(1), where, words: targetWords,
                cost: humanCost(targetWords), rate: "10 credits per 500 words (or part of 500)", flat: true, lvl };
+    }
+    if (tool === "detect") {
+      // A report on the current draft: always the whole draft, and the text isn't changed.
+      const detector = document.querySelector('input[name="detector"]:checked').value;
+      const words = wordsOf(editor.value).length;
+      return { tool, name: "AI Detector Report", option: DETECTOR_NAMES[detector], where: `Whole draft (${words} words)`,
+               words, cost: detectCost(words), rate: "25 credits per 500 words (or part of 500)", flat: true, detector };
     }
     if (tool === "style") {
       const sel = $("style-target");
@@ -913,12 +924,15 @@
     $("est-cost").classList.toggle("over", balance !== null && p.cost > balance);
     const msg = $("tool-msg");
     const problem = p.tool !== "describe" && !p.words ? "There's no text to change yet."
-      : p.tool === "human" && p.words > 2000 ? "The Human Voice Tool takes up to 2,000 words. Select part of your draft."
+      : p.tool === "human" && p.words > 2000 ? "The AI Traits Remover takes up to 2,000 words. Select part of your draft."
+      : p.tool === "detect" && p.words > DETECT_MAX_WORDS ? `The AI Detector takes up to ${DETECT_MAX_WORDS.toLocaleString()} words per check.`
       : p.tool === "describe" && !$("desc-brief").value.trim() ? "Say what the description should show."
       : balance !== null && p.cost > balance ? "Not enough credits for this change." : "";
     msg.textContent = problem;
     msg.hidden = !problem;
     $("review").disabled = Boolean(problem);
+    // Follow the selected detector, but not while a tool is working (the button then shows a spinner).
+    if (!$("review").querySelector(".btn-spinner")) $("review").textContent = reviewLabel();
   }
 
   function refresh() { paintScope(); paintTraits(); paintEstimate(); paintEvalCost(); }
@@ -927,7 +941,10 @@
   const dialog = $("confirm");
   let pending = null;
   $("review").addEventListener("click", () => {
-    pending = { ...plan(), sel: { ...sel }, scoped: scope === "selection" && hasSelection() };
+    pending = { ...plan(), sel: { ...sel }, scoped: tool !== "detect" && scope === "selection" && hasSelection() };
+    const detect = pending.tool === "detect";
+    $("confirm-title").textContent = detect ? "Get an AI report?" : "Apply this change?";
+    $("confirm-apply").textContent = detect ? `Connect ${pending.option}` : "Apply";
     const list = $("confirm-list");
     list.replaceChildren();
     const m = pending.doctor.multiplier;
@@ -943,9 +960,12 @@
     for (const [k, v] of rows) {
       const dt = document.createElement("dt"); dt.textContent = k;
       const dd = document.createElement("dd"); dd.textContent = v;
+      if (k === "Price" || k === "Cost") dd.className = "price-label";
       list.append(dt, dd);
     }
-    $("confirm-note").textContent = pending.tool === "human"
+    $("confirm-note").textContent = detect
+      ? `Your draft is first saved as a revision named “AI Check - ${pending.option}”, then checked and the credits are charged. If the check fails, you are not charged. Your text isn't changed.`
+      : pending.tool === "human"
       ? `The ${pending.scoped ? "selected text is" : "whole draft is"} rewritten and the credits are charged. If the rewrite fails, you are not charged. You can undo the change.`
       : "Preview: this applies a demo change and no credits are charged. You can undo it.";
     dialog.showModal();
@@ -996,7 +1016,7 @@
     });
     if (res.status === 401) { location.href = "/login?next=/workspace.html"; throw new Error("Please sign in again."); }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || "The Human Voice Tool didn't finish. You were not charged.");
+    if (!res.ok) throw new Error(data.detail || "The AI Traits Remover didn't finish. You were not charged.");
     return data;
   }
 
@@ -1028,9 +1048,70 @@
     box.hidden = false;
   }
 
+  // AI Detector Tool: save the draft as an "AI Check - <detector>" revision, then ask the server for the report.
+  async function runDetect(p) {
+    const btn = $("review");
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+    setBusy(btn, true);
+    editor.readOnly = true; // the checked text is the saved revision
+    try {
+      const text = editor.value;
+      markDirty();
+      addRevision(`AI Check - ${p.option}`, text, true);
+      const saved = await markSaved();
+      if (!saved && !saving) return; // markSaved already showed why; nothing was charged
+      const res = await fetch("/api/detect", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, detector: p.detector }),
+      });
+      if (res.status === 401) { location.href = "/login?next=/workspace.html"; return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "The AI report didn't finish. You were not charged.");
+      if (typeof data.balance === "number") { balance = data.balance; paintBalance(); }
+      showDetectResult(data.report, data.cost);
+      toast(`AI report ready (${data.cost ? `${data.cost} credits` : "free"}).`);
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      editor.readOnly = false;
+      setBusy(btn, false);
+      btn.textContent = reviewLabel();
+      refresh();
+    }
+  }
+
+  const share = (x) => (typeof x === "number" ? `${Math.round(x * 100)}%` : "-");
+  function showDetectResult(r, cost) {
+    const box = $("detect-result");
+    if (!r || typeof r !== "object") { box.hidden = true; return; }
+    $("detect-result-title").textContent = `AI report · ${r.name || "Detector"}`;
+    const seg = [r.num_ai_segments, r.num_ai_assisted_segments, r.num_human_segments];
+    const rows = [
+      ["Result", r.headline || r.prediction_short || "-"],
+      ["Verdict", r.prediction || "-"],
+      ["AI-written", share(r.fraction_ai)],
+      ["AI-assisted", share(r.fraction_ai_assisted)],
+      ["Human-written", share(r.fraction_human)],
+      ["Segments", seg.every((n) => typeof n === "number") ? `${seg[0]} AI · ${seg[1]} AI-assisted · ${seg[2]} human` : "-"],
+      ["Checked", new Date().toLocaleString()],
+      ["Credits used", cost ? `${cost}` : "0"],
+    ];
+    const list = $("detect-result-list");
+    list.replaceChildren();
+    for (const [k, v] of rows) {
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd"); dd.textContent = v;
+      list.append(dt, dd);
+    }
+    $("detect-result-raw").textContent = JSON.stringify(r, null, 2);
+    box.hidden = false;
+  }
+
   $("confirm-apply").addEventListener("click", async () => {
     dialog.close();
     const p = pending;
+    if (p.tool === "detect") { await runDetect(p); return; }
     const btn = $("review");
     btn.disabled = true;
     btn.textContent = "Working…";
@@ -1076,7 +1157,7 @@
       markDirty();
       commit(`${p.name} · ${p.option}${p.scoped ? " (selection)" : ""}${p.flat ? "" : ` · ${p.doctor.name}`}`);
       toast(p.tool === "human"
-        ? (p.unchanged ? `Done (${charge}). The Human Voice Tool found nothing to change. Try a longer passage or a stronger setting.`
+        ? (p.unchanged ? `Done (${charge}). The AI Traits Remover found nothing to change. Try a longer passage or a stronger setting.`
           : `Done. ${p.scoped ? "The selected text" : "Your draft"} was rewritten (${charge}).`)
         : after === before ? "Done. The demo found nothing to change in this text." : "Done. The characteristics now show the change.");
     } catch (e) {
@@ -1084,7 +1165,7 @@
     } finally {
       editor.readOnly = false;
       setBusy(btn, false);
-      btn.textContent = "Review & apply";
+      btn.textContent = reviewLabel();
       refresh(); // also re-enables Review & apply when the draft allows it
     }
   });

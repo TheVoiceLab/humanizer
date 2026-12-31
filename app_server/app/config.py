@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     cosmos_users_container: str = "users"
     # ToHuman humanizer API keys (app/tohuman.py). In .env: TO_HUMAN_TOKEN=["key1","key2"], a JSON list.
     to_human_token: list[str] = []
+    # Pangram AI detector API key (app/detector.py). In .env: PANGRAM_KEY=...
+    pangram_key: str = ""
+    # Pangram model selector. "latest" = the highest numbered model the key lists (e.g. pangram-4.2);
+    # or a fixed name such as "pangram-4.1".
+    pangram_model: str = "latest"
     # Foundry (draft evaluation). One deployment per diagnosis tier. Names are Foundry deployment names;
     # they are never sent to the browser. The endpoint and key come from FOUNDRY_OPENAI_ENDPOINT and FOUNDRY_API_KEY.
     foundry_openai_endpoint: str = ""

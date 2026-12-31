@@ -13,7 +13,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, credits as credit_store, draft_store, engine_status, evaluation, jobs, reconstructor_store as recon, tohuman, users
+from . import auth, billing, credits as credit_store, detector, draft_store, engine_status, evaluation, jobs, reconstructor_store as recon, tohuman, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -386,6 +386,7 @@ def remove_draft(draft_id: str, user: dict = Depends(api_user)):
 class EvaluateIn(BaseModel):
     draftId: str = Field(max_length=64)
     text: str = Field(max_length=200_000)
+    doctor: Literal["resident", "fellow", "attending", "chief"] | None = None  # who evaluates
 
 
 @app.post("/api/evaluate")
@@ -413,7 +414,8 @@ def evaluate_draft(body: EvaluateIn, request: Request, user: dict = Depends(api_
     except Exception:
         log.exception("Could not read the profile for evaluation")
         raise HTTPException(503, "Your account is temporarily unavailable.")
-    doctor = users.get_doctor(profile)
+    # The doctor picked in the Evaluate pop-up; without one, the user's saved default.
+    doctor = body.doctor or users.get_doctor(profile)
     cost = evaluation.cost_for(doctor, evaluation.word_count(body.text))
     balance = profile.get("creditBalance")
     charged = False
@@ -470,7 +472,7 @@ def humanize_text(body: HumanizeIn, request: Request, user: dict = Depends(api_u
     """Human Voice Tool: rewrite the text with ToHuman. Charges the flat price first, refunds it if ToHuman fails."""
     _json_post(request)
     if not get_settings().to_human_token:
-        raise HTTPException(503, "The Human Voice Tool isn't connected yet.")
+        raise HTTPException(503, "The AI Traits Remover isn't connected yet.")
     if not body.text.strip():
         raise HTTPException(400, "There's no text to change yet.")
     if tohuman.word_count(body.text) > tohuman.MAX_WORDS:
@@ -494,9 +496,50 @@ def humanize_text(body: HumanizeIn, request: Request, user: dict = Depends(api_u
                 balance = users.refund_credits(user, cost)
             except Exception:
                 log.exception("Refunding %s credits after a failed Human Voice call failed", cost)
-        raise HTTPException(502, "The Human Voice Tool didn't finish. You were not charged.")
+        raise HTTPException(502, "The AI Traits Remover didn't finish. You were not charged.")
     return JSONResponse({"text": result["text"], "cost": cost, "balance": balance, "words": result["words"],
                          "unchanged": result["unchanged"], "response": _public_response(result["raw"])},
+                        headers={"Cache-Control": "no-store"})
+
+
+class DetectIn(BaseModel):
+    text: str = Field(max_length=200_000)
+    detector: Literal["pangram", "gptzero"] = "pangram"
+
+
+@app.post("/api/detect")
+def detect_ai(body: DetectIn, request: Request, user: dict = Depends(api_user)):
+    """AI Detector Tool: a detector's report on the text. Charges the flat price first, refunds it if the check fails."""
+    _json_post(request)
+    if body.detector not in detector.ENABLED:
+        raise HTTPException(400, f"{detector.NAMES[body.detector]} isn't available yet.")
+    if not detector.configured(body.detector):
+        raise HTTPException(503, "The AI Detector isn't connected yet.")
+    if not body.text.strip():
+        raise HTTPException(400, "There's no text to check yet.")
+    if detector.word_count(body.text) > detector.MAX_WORDS:
+        raise HTTPException(400, f"The AI Detector takes up to {detector.MAX_WORDS:,} words per check.")
+    cost = detector.price(body.text)
+    balance = None
+    if cost:
+        try:
+            balance = users.charge_credits(user, cost)
+        except users.InsufficientCredits:
+            raise HTTPException(402, f"This report needs {cost} credits. Buy more credits to continue.")
+        except Exception:
+            log.exception("Charging credits for the AI Detector failed")
+            raise HTTPException(503, "We couldn't take the credits. Please try again.")
+    try:
+        result = detector.report(body.text, body.detector)
+    except detector.DetectorError as exc:
+        log.warning("AI Detector failed: %s", exc)  # the message never contains a key
+        if cost:
+            try:
+                balance = users.refund_credits(user, cost)
+            except Exception:
+                log.exception("Refunding %s credits after a failed AI Detector call failed", cost)
+        raise HTTPException(502, "The AI report didn't finish. You were not charged.")
+    return JSONResponse({"report": result, "cost": cost, "balance": balance},
                         headers={"Cache-Control": "no-store"})
 
 

@@ -75,11 +75,12 @@ def word_count(text: str) -> int:
 
 
 def cost_for(doctor: str, words: int) -> int:
-    """(words / 1000 + BASE_COST) × the team's multiplier, rounded up. Resident is always free."""
+    """Per started 1,000 words × the doctor's rate (Resident 0, Fellow 0.5, Attending 1, Chief 2),
+    rounded up, at least 1 credit for a paid doctor. Resident is always free."""
     multiplier = MULTIPLIERS[doctor]
     if multiplier == 0:
         return 0
-    return max(1, math.ceil((words / 1000 + BASE_COST) * multiplier))
+    return max(1, math.ceil(math.ceil(words / 1000) * multiplier))
 
 
 def _deployment(doctor: str) -> str:

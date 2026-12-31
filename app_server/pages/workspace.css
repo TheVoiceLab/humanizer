@@ -1,8 +1,9 @@
 /* Draft Studio (workspace.html). Colours come from style.css variables, so light and dark both work. */
 .studio-title { display: flex; align-items: center; gap: 0.6rem; justify-self: center; font-size: 1.05rem; }
 .studio-badge { padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 0.78rem; font-weight: 700; }
+.studio-pricing-note { margin: 0; color: var(--price); font-size: 0.86rem; font-weight: 600; text-align: center; }
+@media (max-width: 1100px) { .studio-pricing-note { display: none; } } /* the header gets crowded on narrow screens */
 .studio-editor > .panel-body { display: grid; gap: 0.85rem; }
-.studio-preview-note { margin: 0.25rem 2rem 0; padding: 0.6rem 0.9rem; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 0.85rem; }
 
 /* Three columns: drafts | editor | characteristics + tools */
 .studio { display: grid; grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr) minmax(20rem, 26rem); gap: 1.25rem; align-items: start; padding: 1rem 2rem 3rem; }
@@ -66,6 +67,13 @@
 .doctor-price.free { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok-ink); }
 
 /* Revisions */
+/* Prices: one clear blue everywhere a price is shown (the brand colour is red, so prices get their own). */
+:root { --price: #1d4ed8; --price-bg: #eff6ff; --price-line: #bfdbfe; }
+:root[data-theme="dark"] { --price: #93c5fd; --price-bg: #172554; --price-line: #1e3a8a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --price: #93c5fd; --price-bg: #172554; --price-line: #1e3a8a; } }
+.price-label { margin: 0; color: var(--price); font-weight: 700; }
+.doctor-price, .doctor-price.free { border-color: var(--price-line); background: var(--price-bg); color: var(--price); }
+
 /* Human Voice result panel, under Review & apply */
 .tool-result { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .tool-result-title { margin: 0; font-size: 0.9rem; }
@@ -76,6 +84,7 @@
 .tool-result-raw pre { margin: 0.4rem 0 0; padding: 0.6rem; max-height: 16rem; overflow: auto; border-radius: 8px; background: var(--card); font-size: 0.76rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .traits-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .traits-bar .button { flex: none; }
+.traits-info { display: grid; gap: 0.2rem; min-width: 0; }
 .traits-status { margin: 0; white-space: pre-line; min-width: 0; }
 /* Spinner inside a button while it is working. The label stays visible. */
 .btn-spinner { display: inline-block; width: 0.85rem; height: 0.85rem; margin-right: 0.45rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.15rem; animation: traits-spin 0.8s linear infinite; }
@@ -187,7 +196,6 @@
   .studio { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; }
   .studio-left { grid-template-columns: minmax(0, 1fr); }
   .studio-side { position: static; max-height: none; overflow: visible; }
-  .studio-preview-note { margin-inline: 1rem; }
   .editor-text { min-height: 45vh; }
 }
 @media (prefers-reduced-motion: reduce) {
