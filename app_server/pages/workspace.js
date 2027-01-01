@@ -842,18 +842,30 @@
     const i = doctorInputs.find((x) => x.checked) || fallbackDoctor();
     return { id: i.value, name: i.closest(".doctor").querySelector("strong").textContent, multiplier: Number(i.dataset.multiplier) };
   };
-  // In the "Who should evaluate your draft?" pop-up, each card shows its price for this draft, and the
-  // Evaluate button names the chosen doctor and the price.
+  // In the engine pop-up, each card shows its rate per 1,000 words, and the Evaluate button names the
+  // chosen engine and what this draft will cost (gray when the balance doesn't cover it).
   function paintDoctor() {
+    const words = wordsOf(editor.value).length;
     for (const i of doctorInputs) {
       const price = i.closest(".doctor").querySelector(".doctor-price");
-      const c = evalCost(Number(i.dataset.multiplier));
-      price.textContent = creditsText(c);
-      price.classList.toggle("free", c === 0);
+      const m = Number(i.dataset.multiplier);
+      price.textContent = m === 0 ? "Always free" : `${m} credit${m > 1 ? "s" : ""} per 1,000 words`;
+      price.classList.toggle("free", m === 0);
+      // An engine this draft's price is more than the balance can't be picked.
+      i.disabled = Boolean(words) && balance !== null && evalCost(m) > balance;
     }
+    // If the saved choice is now too expensive, fall back to the free engine (without changing the saved choice).
+    if (doctorInputs.some((x) => x.checked && x.disabled)) doctorInputs.find((x) => !x.disabled).checked = true;
     const chosen = doctorInputs.find((x) => x.checked) || fallbackDoctor();
     const tier = chosen.closest(".doctor").querySelector("strong").textContent; // e.g. "Advanced"
-    $("doctor-evaluate").textContent = `Evaluate with ${tier} · ${creditsText(evalCost(Number(chosen.dataset.multiplier)))}`;
+    const empty = !wordsOf(editor.value).length;
+    const cost = empty ? 0 : evalCost(Number(chosen.dataset.multiplier));
+    const short = balance !== null && cost > balance;
+    const run = $("doctor-evaluate");
+    run.textContent = empty ? `Evaluate with ${tier}`
+      : `Evaluate with ${tier} · ${creditsText(cost)}${short ? " (not enough credits)" : ""}`;
+    run.disabled = empty || short;
+    run.classList.toggle("short", short);
   }
   const doctorDialog = $("doctor-dialog");
   function openEvaluatePicker() {
@@ -931,6 +943,7 @@
     msg.textContent = problem;
     msg.hidden = !problem;
     $("review").disabled = Boolean(problem);
+    $("review").classList.toggle("short", balance !== null && p.cost > balance); // gray: not enough credits
     // Follow the selected detector, but not while a tool is working (the button then shows a spinner).
     if (!$("review").querySelector(".btn-spinner")) $("review").textContent = reviewLabel();
   }
@@ -1031,8 +1044,14 @@
     const box = $("human-result");
     if (!r || typeof r !== "object") { box.hidden = true; return; }
     const ratio = r.scores && typeof r.scores.change_ratio === "number" ? `${Math.round(r.scores.change_ratio * 100)}%` : "-";
+    // Detectability: the provider's estimate (0-1) of how likely AI detectors flag the new text. Lower is better.
+    // Shown only for a successful run that returned a number.
+    const det = r.scores && typeof r.scores.detectability === "number" && r.status === "completed"
+      ? r.scores.detectability : null;
     const rows = [
       ["Status", r.status || "-"],
+      // Small differences matter (human writing scores around 0.004), so show three decimals and a 0.1% figure.
+      ...(det === null ? [] : [["Detectability score", `${det.toFixed(3)} (${(det * 100).toFixed(1)}%, lower is better)`]]),
       ["Text changed", r.unchanged ? "No, returned unchanged" : `Yes (${ratio} of the text)`],
       ["Processing time", typeof r.processing_time === "number" ? `${r.processing_time.toFixed(1)} s` : "-"],
       ["Credits used", cost ? `${cost}` : "0"],

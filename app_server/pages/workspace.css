@@ -38,6 +38,8 @@
 .doctor-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
 .doctor-card:hover { background: var(--hover); }
 .doctor input:checked + .doctor-card { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 3px var(--brand-soft); }
+.doctor input:disabled + .doctor-card { opacity: 0.45; filter: grayscale(1); cursor: not-allowed; }
+.doctor input:disabled + .doctor-card:hover { background: var(--surface); }
 .doctor input:focus-visible + .doctor-card { outline: 2px solid var(--brand); outline-offset: 2px; }
 .doctor-icon { font-size: 1.3rem; line-height: 1; }
 #doctor-dialog .doctor-list { margin-top: 1rem; }
@@ -88,13 +90,6 @@
 .traits-status { margin: 0; white-space: pre-line; min-width: 0; }
 /* Spinner inside a button while it is working. The label stays visible. */
 .btn-spinner { display: inline-block; width: 0.85rem; height: 0.85rem; margin-right: 0.45rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.15rem; animation: traits-spin 0.8s linear infinite; }
-.detail-value { padding: 0.1rem 0.6rem; border: 1px solid var(--brand); border-radius: 999px; background: var(--brand-soft); color: var(--brand-text); font: inherit; font-weight: 700; cursor: pointer; }
-.detail-value:hover { background: var(--brand); color: #fff; }
-.detail-value:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.cefr-list { margin: 0.9rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
-.cefr-list li { display: grid; gap: 0.15rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; }
-.cefr-list li span { color: var(--muted); font-size: 0.88rem; }
-.cefr-list li.current { border-color: var(--brand); background: var(--brand-soft); }
 /* While an evaluation runs: spinner on the status line, values pulse, bars sweep. */
 .traits-status.evaluating { color: var(--brand-text); font-weight: 600; }
 .traits-status.evaluating::before { content: ""; display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.45rem; border: 2px solid var(--brand); border-right-color: transparent; border-radius: 50%; vertical-align: -0.15rem; animation: traits-spin 0.8s linear infinite; }

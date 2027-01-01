@@ -384,31 +384,36 @@ def remove_draft(draft_id: str, user: dict = Depends(api_user)):
 
 
 class EvaluateIn(BaseModel):
-    draftId: str = Field(max_length=64)
+    # Workspace: the draft the result is stored on. Quick tool mode sends none: nothing is stored.
+    draftId: str | None = Field(default=None, max_length=64)
     text: str = Field(max_length=200_000)
     doctor: Literal["resident", "fellow", "attending", "chief"] | None = None  # who evaluates
 
 
 @app.post("/api/evaluate")
 def evaluate_draft(body: EvaluateIn, request: Request, user: dict = Depends(api_user)):
-    """Evaluate a saved draft with the user's team, store the result on the draft, and charge the team's price.
-    The charge is refunded if the model or the save fails."""
+    """Evaluate text with the chosen engine and charge its price; refunded if the model (or the save) fails.
+    With a draftId (workspace) the result is stored on that saved draft. Without one (quick tool mode)
+    nothing is stored: the metrics are only returned."""
     _json_post(request)
-    did = draft_store.valid_draft_id(body.draftId)
-    if did is None:
-        raise HTTPException(422, "Bad draft id")
+    did = None
+    if body.draftId is not None:
+        did = draft_store.valid_draft_id(body.draftId)
+        if did is None:
+            raise HTTPException(422, "Bad draft id")
     if not evaluation.configured():
         raise HTTPException(503, "Evaluation isn't connected yet.")
     if not body.text.strip():
         raise HTTPException(400, "Write some text to evaluate.")
     owner = _owner(user)
-    try:
-        exists = draft_store.draft_exists(owner, did)
-    except draft_store.StorageError:
-        log.exception("Could not check the draft before evaluation")
-        raise HTTPException(503, "Your drafts are temporarily unavailable.")
-    if not exists:
-        raise HTTPException(409, "Save this draft once, then evaluate it.")
+    if did is not None:
+        try:
+            exists = draft_store.draft_exists(owner, did)
+        except draft_store.StorageError:
+            log.exception("Could not check the draft before evaluation")
+            raise HTTPException(503, "Your drafts are temporarily unavailable.")
+        if not exists:
+            raise HTTPException(409, "Save this draft once, then evaluate it.")
     try:
         profile = users.get_profile(user)
     except Exception:
@@ -442,7 +447,8 @@ def evaluate_draft(body: EvaluateIn, request: Request, user: dict = Depends(api_
     evaluated_at = int(datetime.now(timezone.utc).timestamp() * 1000)
     stored = {**metrics, "evaluatedAt": evaluated_at}
     try:
-        draft_store.save_evaluation(owner, did, body.text, stored)
+        if did is not None:  # quick tool mode: no draft, nothing stored
+            draft_store.save_evaluation(owner, did, body.text, stored)
     except (draft_store.StorageError, draft_store.DraftNotFound):
         log.exception("Could not store the evaluation on the draft")
         if charged:

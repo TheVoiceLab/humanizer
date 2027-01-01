@@ -3,23 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workspace | Essay Doctor</title>
+<title>Essay Doctor Quick Tools</title>
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/app.css?v=quick-12">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
 </head>
-<body class="app-page">
+<body class="app-page quick-page">
 <header class="app-top">
   <a class="logo-link" href="/" aria-label="Essay Doctor home"><span class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></span></a>
+  <!-- Pick a tool. Each tab shows the matching settings below. -->
   <div class="app-nav" role="tablist" aria-label="Tools">
     <span class="tab-indicator" aria-hidden="true"></span>
-    <button class="tool-tab" role="tab" id="tab-reconstructor" aria-controls="panel-reconstructor" data-tool="reconstructor" type="button">Reconstructor</button>
-    <button class="tool-tab" role="tab" id="tab-stylizer" aria-controls="panel-stylizer" data-tool="stylizer" type="button">Stylizer</button>
-    <button class="tool-tab" role="tab" id="tab-descriptioner" aria-controls="panel-descriptioner" data-tool="descriptioner" type="button">Descriptioner</button>
-    <button class="tool-tab" role="tab" id="tab-evaluator" aria-controls="panel-evaluator" data-tool="evaluator" type="button">Evaluator</button>
-    <button class="tool-tab" role="tab" id="tab-earn-credit" aria-controls="panel-earn-credit" data-tool="earn-credit" type="button">Earn Credit</button>
+    <button class="tool-tab" role="tab" id="tab-human" aria-controls="quick" data-tool="human" type="button">AI Traits Remover</button>
+    <button class="tool-tab" role="tab" id="tab-detect" aria-controls="quick" data-tool="detect" type="button">AI Detector Report</button>
+    <button class="tool-tab" role="tab" id="tab-evaluate" aria-controls="quick" data-tool="evaluate" type="button">Draft Evaluation</button>
   </div>
   <div class="app-top-end">
     <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">&#9790;</button>
@@ -48,204 +47,82 @@
   <p class="app-pricing-note">Many services have an always-free tier. For advanced services, or ones we can't offer free, 1 credit costs roughly 1 cent.</p>
 </header>
 
-<section class="ws-hero">
-  <p class="ws-kicker">Pick a tool above. Batch tools take your request now and send the result when it's ready.</p>
+<div class="quick-notice-wrap">
   <div class="notice credit-notice" id="credit-notice" role="status" hidden>
     <span id="credit-notice-text"></span>
     <button type="button" class="notice-close" id="credit-notice-close" aria-label="Dismiss message" title="Dismiss">&times;</button>
   </div>
-</section>
+</div>
 
-<main class="ws">
-  <div class="bench">
-    <section class="panel">
-      <!-- Reconstructor -->
-      <form id="panel-reconstructor" class="tool-form" role="tabpanel" aria-labelledby="tab-reconstructor" data-tool="reconstructor" hidden>
-        <div class="tool-head"><h3>Reconstructor</h3><span class="tool-badge batch">Batch</span></div>
-        <p class="hint tool-rate"><strong>Rate: 15¢ per 1,000 words</strong> (15 credits, rounded up to a whole credit, minimum 1). Credits are taken when you add a request to the queue.</p>
-        <p class="engine-count" id="r-engines" role="status"><span class="eng">Engines connected: checking…</span></p>
-        <label class="field">
-          <span>Title <small>(optional, helps you find it later)</small></span>
-          <input class="in" name="title" maxlength="120" autocomplete="off" placeholder="e.g. History essay, draft 2">
-        </label>
-        <label class="field">
-          <span class="field-row"><span>Your text</span><span class="count"><span data-count-for="r-text">0 words</span> · <span id="r-cost" title="15 cents (15 credits) per 1,000 words, rounded up">0 credits</span></span></span>
-          <textarea id="r-text" name="text" required placeholder="Paste the draft you want reconstructed..."></textarea>
-        </label>
-        <p class="form-msg" role="alert" hidden></p>
-        <div class="form-actions">
-          <button class="button" id="queue-reconstructor" type="submit">Add to queue</button>
-        </div>
-      </form>
+<main class="quick" id="quick" role="tabpanel">
+  <section class="panel quick-panel">
+    <div class="quick-head">
+      <h1 id="q-title">AI Traits Remover</h1>
+      <p class="hint" id="q-desc"></p>
+      <p class="quick-note">Quick mode keeps nothing: your text and the result are gone when you leave or reload the page.</p>
+    </div>
 
-      <!-- Stylizer -->
-      <form id="panel-stylizer" class="tool-form" role="tabpanel" aria-labelledby="tab-stylizer" data-tool="stylizer" hidden>
-        <div class="tool-head"><h3>Stylizer</h3><span class="tool-badge instant">Instant</span></div>
-        <p class="hint">Takes text that's already readable and adds the style that makes it feel written by a person.</p>
-        <label class="field">
-          <span class="field-row"><span>Your text</span><span class="count" data-count-for="s-text">0 words</span></span>
-          <textarea id="s-text" name="text" required placeholder="Paste the text you want stylized..."></textarea>
-        </label>
-        <div class="field-pair">
-          <label class="field">
-            <span>Sentence style</span>
-            <select class="in" name="sentenceStyle">
-              <option value="varied">Varied rhythm</option>
-              <option value="short">Short and punchy</option>
-              <option value="long">Long and flowing</option>
-              <option value="balanced">Balanced</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Vocabulary style</span>
-            <select class="in" name="vocabularyStyle">
-              <option value="rich">Rich and precise</option>
-              <option value="plain">Plain and clear</option>
-              <option value="academic">Academic</option>
-              <option value="conversational">Conversational</option>
-              <option value="literary">Literary</option>
-            </select>
-          </label>
-        </div>
-        <p class="form-msg" role="alert" hidden></p>
-        <div class="form-actions"><button class="button" type="submit">Stylize</button></div>
-      </form>
+    <!-- 1. Text -->
+    <label class="field">
+      <span class="field-row"><span>Your text</span><span class="count" id="q-count">0 words</span></span>
+      <textarea id="q-text" class="quick-text" placeholder="Paste or type your text here..."></textarea>
+    </label>
 
-      <!-- Descriptioner -->
-      <form id="panel-descriptioner" class="tool-form" role="tabpanel" aria-labelledby="tab-descriptioner" data-tool="descriptioner" hidden>
-        <div class="tool-head"><h3>Descriptioner</h3><span class="tool-badge instant">Instant</span></div>
-        <p class="hint">Describe what you need and get vivid, human-style writing for it.</p>
-        <div class="field-pair">
-          <label class="field">
-            <span>What are you describing?</span>
-            <select class="in" name="kind">
-              <option value="scene">A scene</option>
-              <option value="character">A character</option>
-              <option value="setting">A place or setting</option>
-              <option value="object">An object</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Length</span>
-            <select class="in" name="length">
-              <option value="short">Short (a few sentences)</option>
-              <option value="medium" selected>Medium (a paragraph)</option>
-              <option value="long">Long (several paragraphs)</option>
-            </select>
-          </label>
-        </div>
-        <label class="field">
-          <span class="field-row"><span>Details</span><span class="count" data-count-for="d-brief">0 words</span></span>
-          <textarea id="d-brief" name="brief" required placeholder="e.g. A rainy night outside a hospital emergency room, seen by a tired nurse..."></textarea>
-        </label>
-        <label class="field">
-          <span>Tone <small>(optional)</small></span>
-          <input class="in" name="tone" maxlength="200" autocomplete="off" placeholder="e.g. quiet, tense, hopeful">
-        </label>
-        <p class="form-msg" role="alert" hidden></p>
-        <div class="form-actions"><button class="button" type="submit">Describe</button></div>
-      </form>
+    <!-- 2. Settings for the selected tool -->
+    <fieldset class="quick-opts" data-for="human">
+      <legend>Strength</legend>
+      <label class="quick-opt"><input type="radio" name="human-level" value="subtle"><span><strong>Subtle</strong><small>Gentle rewording</small></span></label>
+      <label class="quick-opt"><input type="radio" name="human-level" value="medium" checked><span><strong>Medium</strong><small>Balanced rewriting</small></span></label>
+      <label class="quick-opt"><input type="radio" name="human-level" value="heavy"><span><strong>Heavy</strong><small>Strong transformation</small></span></label>
+    </fieldset>
+    <fieldset class="quick-opts" data-for="detect" hidden>
+      <legend>Detector</legend>
+      <label class="quick-opt"><input type="radio" name="detector" value="pangram" checked><span><strong>Pangram</strong><small>AI, AI-assisted and human shares</small></span></label>
+      <label class="quick-opt"><input type="radio" name="detector" value="gptzero" disabled><span><strong>GPTZero</strong><small>Coming soon</small></span></label>
+    </fieldset>
+    <fieldset class="quick-opts" data-for="evaluate" hidden>
+      <legend>Engine</legend>
+      <label class="quick-opt"><input type="radio" name="engine" value="resident" data-multiplier="0" checked><span><strong>Basic</strong><small class="price-label" data-engine-price>Always free</small></span></label>
+      <label class="quick-opt"><input type="radio" name="engine" value="fellow" data-multiplier="0.5"><span><strong>Alternative</strong><small class="price-label" data-engine-price></small></span></label>
+      <label class="quick-opt"><input type="radio" name="engine" value="attending" data-multiplier="1"><span><strong>Advanced</strong><small class="price-label" data-engine-price></small></span></label>
+      <label class="quick-opt"><input type="radio" name="engine" value="chief" data-multiplier="2"><span><strong>Premium</strong><small class="price-label" data-engine-price></small></span></label>
+    </fieldset>
 
-      <!-- Evaluator -->
-      <form id="panel-evaluator" class="tool-form" role="tabpanel" aria-labelledby="tab-evaluator" data-tool="evaluator" hidden>
-        <div class="tool-head"><h3>Evaluator</h3><span class="tool-badge batch">Batch</span></div>
-        <p class="hint">Compares before and after and reports how the craft improved.</p>
-        <details class="batch-info" open>
-          <summary>Engine and queue status</summary>
-          <div class="batch-info-body">
-            <dl class="status-panel" data-status-panel="evaluator">
-              <div><dt>Engine</dt><dd data-field="engine">Checking...</dd></div>
-              <div><dt>Next batch</dt><dd data-field="next">Checking...</dd></div>
-              <div><dt>Status</dt><dd data-field="counts">Checking...</dd></div>
-            </dl>
-            <p class="notice batch-note" data-batch-note></p>
-          </div>
-        </details>
-        <label class="field">
-          <span>Title <small>(optional)</small></span>
-          <input class="in" name="title" maxlength="120" autocomplete="off" placeholder="e.g. Cover letter, before and after">
-        </label>
-        <div class="field-pair">
-          <label class="field">
-            <span class="field-row"><span>Before</span><span class="count" data-count-for="e-before">0 words</span></span>
-            <textarea id="e-before" name="before" required placeholder="The draft before you improved it..."></textarea>
-          </label>
-          <label class="field">
-            <span class="field-row"><span>After</span><span class="count" data-count-for="e-after">0 words</span></span>
-            <textarea id="e-after" name="after" required placeholder="The draft after you improved it..."></textarea>
-          </label>
-        </div>
-        <p class="form-msg" role="alert" hidden></p>
-        <div class="form-actions"><button class="button" type="submit">Request report</button></div>
-      </form>
+    <!-- 3. Price and run -->
+    <p class="form-msg error" id="q-warn" hidden></p>
+    <div class="quick-run">
+      <p class="price-label" id="q-rate"></p>
+      <button type="button" class="button" id="q-run">Run</button>
+    </div>
+    <p class="form-msg" id="q-msg" role="alert" hidden></p>
 
-      <!-- Earn Credit -->
-      <form id="panel-earn-credit" class="tool-form" role="tabpanel" aria-labelledby="tab-earn-credit" data-tool="earn-credit" hidden>
-        <h3>Earn Credit</h3>
-        <p class="hint">Upload a screenshot of our result's performance from any major AI detector. We will give the credit back so you can continue using Essay.Doctor for free forever.</p>
-        <div class="earn-credit">
-          <div class="earn-credit-head">
-            <div>
-              <h4>Credit-back review</h4>
-              <p class="hint">Upload the detector screenshot for our result. After review, we give the credit back so you can continue using Essay.Doctor for free forever.</p>
-            </div>
-            <span class="tool-badge instant">Credit back</span>
-          </div>
-          <label class="field">
-            <span>AI detector screenshot</span>
-            <input class="in" type="file" id="detector-result" accept="image/png,image/jpeg,image/webp">
-          </label>
-          <p class="form-msg" id="earn-credit-msg" role="alert" hidden></p>
-          <div class="form-actions"><button class="button" id="earn-credit-submit" type="button">Submit for review</button></div>
-        </div>
-      </form>
-    </section>
-
-    <!-- Result of an instant tool -->
-    <section class="panel side" id="side-instant" hidden>
+    <!-- 4. Output -->
+    <section class="quick-out" id="q-out" hidden aria-live="polite">
       <div class="panel-head">
-        <h3 id="result-title">Result</h3>
-        <button class="button secondary small" id="copy" type="button">Copy</button>
+        <h2 id="q-out-title">Result</h2>
+        <button class="button secondary small" id="q-copy" type="button" hidden>Copy</button>
       </div>
-      <textarea id="result" readonly placeholder="Your result appears here."></textarea>
+      <textarea id="q-out-text" class="quick-text" readonly hidden></textarea>
+      <dl class="quick-list" id="q-out-list"></dl>
     </section>
-
-    <!-- Requests for a batch tool -->
-    <section class="panel side" id="side-batch" hidden>
-      <div class="panel-head requests-head">
-        <h3 id="requests-title">Your requests</h3>
-        <span class="count" id="requests-count"></span>
-      </div>
-      <div class="jobs-tools" id="jobs-search-wrap" hidden>
-        <div class="jobs-filter" role="group" aria-label="Show requests">
-          <button type="button" class="filter-chip" data-status="" aria-pressed="true">All</button>
-          <button type="button" class="filter-chip" data-status="queued" aria-pressed="false">Queued</button>
-          <button type="button" class="filter-chip" data-status="processing" aria-pressed="false">Processing</button>
-          <button type="button" class="filter-chip" data-status="completed" aria-pressed="false">Completed</button>
-        </div>
-        <label class="jobs-search">
-          <span class="sr-only">Search your requests by title</span>
-          <input class="in" type="search" id="jobs-search" maxlength="100" autocomplete="off" placeholder="Search by title…">
-        </label>
-      </div>
-      <p class="hint" id="requests-empty" hidden>No requests yet. Submit one and it shows up here.</p>
-      <div class="jobs-scroll" id="jobs-scroll">
-        <ul class="jobs" id="jobs"></ul>
-        <button type="button" class="button secondary small" id="jobs-more" hidden>Load more</button>
-      </div>
-      <p class="form-msg error" id="jobs-error" hidden></p>
-    </section>
-  </div>
+  </section>
 </main>
 
-<dialog id="job-dialog" class="job-dialog">
+<!-- CEFR meaning: opened by clicking the CEFR level in a Draft Evaluation -->
+<dialog id="cefr-dialog" class="credit-dialog" aria-labelledby="cefr-dialog-title">
   <div class="panel-head">
-    <h3 id="job-dialog-title"></h3>
-    <button class="icon-btn" id="job-dialog-close" type="button" aria-label="Close">&times;</button>
+    <h3 id="cefr-dialog-title">CEFR level</h3>
+    <button class="icon-btn" id="cefr-dialog-close" type="button" aria-label="Close">&times;</button>
   </div>
-  <p class="hint" id="job-dialog-meta"></p>
-  <textarea id="job-dialog-text" readonly></textarea>
-  <div class="form-actions"><button class="button secondary" id="job-dialog-copy" type="button">Copy</button></div>
+  <p class="hint">The Common European Framework of Reference describes English ability from A1 (beginner) to C2 (near-native). This is the level your text reads at.</p>
+  <ol class="cefr-list" id="cefr-list">
+    <li data-level="A1"><strong>A1 · Beginner</strong><span>Simple phrases and everyday words. Short, basic sentences about yourself and familiar things.</span></li>
+    <li data-level="A2"><strong>A2 · Elementary</strong><span>Short, simple texts on familiar topics. Mostly basic sentences joined with "and" or "but".</span></li>
+    <li data-level="B1"><strong>B1 · Intermediate</strong><span>Clear text on familiar topics. Connects ideas in a simple way, explains opinions and experiences, and makes some errors.</span></li>
+    <li data-level="B2"><strong>B2 · Upper intermediate</strong><span>Clear, detailed text on a wide range of topics. Argues a view and explains advantages and disadvantages. Few errors, and none that block meaning.</span></li>
+    <li data-level="C1"><strong>C1 · Advanced</strong><span>Well-structured, fluent text with a wide vocabulary. Handles complex ideas and nuance with little effort.</span></li>
+    <li data-level="C2"><strong>C2 · Proficient</strong><span>Precise, natural text in any context, with a very wide vocabulary and control of subtle meaning.</span></li>
+  </ol>
 </dialog>
 
 <dialog id="history-dialog" class="credit-dialog history-dialog" aria-labelledby="history-title">
@@ -286,6 +163,6 @@
   <p class="form-msg" id="credit-msg" role="alert" hidden></p>
 </dialog>
 
-<script src="/app.js"></script>
+<script src="/app.js?v=quick-10"></script>
 </body>
 </html>
