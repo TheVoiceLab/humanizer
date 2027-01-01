@@ -13,7 +13,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, billing, credits as credit_store, detector, draft_store, engine_status, evaluation, jobs, reconstructor_store as recon, tohuman, users
+from . import activity, auth, billing, credits as credit_store, detector, draft_store, engine_status, evaluation, jobs, reconstructor_store as recon, tohuman, users
 from .config import get_settings
 
 log = logging.getLogger("app_server")
@@ -102,6 +102,10 @@ def api_user(request: Request) -> dict:
     return user
 
 
+# Not a secret (it is in this repository): the admin check below is what protects these routes.
+ADMIN_PATH = "/kylermin"
+
+
 def is_admin(user: dict | None) -> bool:
     """True only if the user's Cosmos record has admin > 0. Read fresh on every call, so
     granting or removing admin takes effect at once. Fails closed if Cosmos can't be read."""
@@ -185,7 +189,7 @@ def workspace_page(_: dict = Depends(require_user)):
     return response
 
 
-@app.get("/admin", include_in_schema=False)
+@app.get(ADMIN_PATH, include_in_schema=False)
 def admin_page(_: dict = Depends(require_admin_page)):
     # Kept outside pages/ so the public static file server can never hand it out.
     response = FileResponse(PRIVATE_PAGES / "admin.html")
@@ -193,7 +197,7 @@ def admin_page(_: dict = Depends(require_admin_page)):
     return response
 
 
-@app.get("/admin.js", include_in_schema=False)
+@app.get(f"{ADMIN_PATH}.js", include_in_schema=False)
 def admin_script(_: dict = Depends(require_admin_page)):
     response = FileResponse(PRIVATE_PAGES / "admin.js", media_type="text/javascript")
     response.headers["Cache-Control"] = "no-store"
@@ -293,9 +297,10 @@ def session_status(request: Request):
             admin = False
         except Exception:
             log.exception("Could not read the Cosmos user profile")
-    # isAdmin only decides whether the System link is shown; the /admin route checks again itself.
+    # isAdmin only decides whether the System link is shown; the admin route checks again itself.
+    # adminUrl is sent to admins only, so public pages never name the admin address.
     return JSONResponse({"signedIn": True, "email": profile.get("email"), "name": profile.get("name"),
-                         "isAdmin": admin},
+                         "isAdmin": admin, **({"adminUrl": ADMIN_PATH} if admin else {})},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -330,6 +335,31 @@ def _owner(user: dict) -> str:
     return user.get("userId") or users.user_id(user)
 
 
+def _log_action(request: Request, user: dict, action: str, text: str = "", params: dict | None = None,
+                credits: int = 0, outcome: str = "ok", draft_id: str | None = None,
+                usage: dict | None = None) -> None:
+    """Add a row to the activity log (app/activity.py). Sizes and settings only, never the text. Never raises."""
+    try:
+        page = request.headers.get("referer", "").split("?")[0].split("#")[0]
+        source = "quick" if page.endswith("/app.html") else "workspace" if page.endswith("/workspace.html") else "unknown"
+        activity.record(user_id=_owner(user), email=user.get("email"), action=action,
+                        words=evaluation.word_count(text), chars=len(text), params=params, credits=credits,
+                        outcome=outcome, source=source, draft_id=draft_id, **(usage or {}))
+    except Exception:
+        log.warning("Could not log the action %s", action, exc_info=True)
+
+
+def _refund_after_failure(user: dict, cost: int, tool: str) -> tuple[str, int, int | None]:
+    """Give the credits back. Returns (outcome for the log, credits kept, new balance or None)."""
+    if not cost:
+        return "failed", 0, None
+    try:
+        return "failed_refunded", 0, users.refund_credits(user, cost)
+    except Exception:
+        log.exception("Refunding %s credits after a failed %s call failed", cost, tool)
+        return "failed_not_refunded", cost, None
+
+
 @app.get("/api/drafts")
 def get_drafts(user: dict = Depends(api_user)):
     try:
@@ -354,11 +384,15 @@ def put_draft(draft_id: str, body: DraftIn, request: Request, user: dict = Depen
     except draft_store.StorageError:
         log.exception("Could not save the draft")
         raise HTTPException(503, "We couldn't save your draft. Please try again.")
+    if draft.pop("created", False):
+        _log_action(request, user, "draft_create", body.text, draft_id=did)
+    for rev in body.revisions:
+        _log_action(request, user, "revision_save", rev.text, {"label": rev.label}, draft_id=did)
     return JSONResponse(draft, headers={"Cache-Control": "no-store"})
 
 
 @app.delete("/api/drafts/{draft_id}/revisions/{seq}")
-def remove_revision(draft_id: str, seq: int, user: dict = Depends(api_user)):
+def remove_revision(draft_id: str, seq: int, request: Request, user: dict = Depends(api_user)):
     did = draft_store.valid_draft_id(draft_id)
     if did is None or seq <= 0:
         raise HTTPException(422, "Bad revision id")
@@ -367,11 +401,12 @@ def remove_revision(draft_id: str, seq: int, user: dict = Depends(api_user)):
     except draft_store.StorageError:
         log.exception("Could not delete the revision")
         raise HTTPException(503, "We couldn't delete that revision. Please try again.")
+    _log_action(request, user, "revision_delete", params={"revision": seq}, draft_id=did)
     return {"ok": True}
 
 
 @app.delete("/api/drafts/{draft_id}")
-def remove_draft(draft_id: str, user: dict = Depends(api_user)):
+def remove_draft(draft_id: str, request: Request, user: dict = Depends(api_user)):
     did = draft_store.valid_draft_id(draft_id)
     if did is None:
         raise HTTPException(422, "Bad draft id")
@@ -380,6 +415,7 @@ def remove_draft(draft_id: str, user: dict = Depends(api_user)):
     except draft_store.StorageError:
         log.exception("Could not delete the draft")
         raise HTTPException(503, "We couldn't delete that draft. Please try again.")
+    _log_action(request, user, "draft_delete", draft_id=did)
     return {"ok": True}
 
 
@@ -429,20 +465,20 @@ def evaluate_draft(body: EvaluateIn, request: Request, user: dict = Depends(api_
             balance = users.charge_credits(user, cost)
             charged = True
         except users.InsufficientCredits:
+            _log_action(request, user, "evaluate", body.text, {"engine": doctor},
+                        outcome="not_enough_credits", draft_id=did)
             raise HTTPException(402, f"This evaluation needs {cost} credit{'s' if cost != 1 else ''}. "
                                      "Buy more credits to continue.")
         except Exception:
             log.exception("Charging credits for evaluation failed")
             raise HTTPException(503, "We couldn't take the credits. Please try again.")
+    usage: dict = {}  # model name and token counts, for the activity log
     try:
-        metrics = evaluation.evaluate(body.text, doctor)
+        metrics = evaluation.evaluate(body.text, doctor, usage)
     except evaluation.EvaluationError:
         log.exception("Draft evaluation failed")
-        if charged:
-            try:
-                balance = users.refund_credits(user, cost)
-            except Exception:
-                log.exception("Refunding %s credits after a failed evaluation failed", cost)
+        outcome, kept, _ = _refund_after_failure(user, cost if charged else 0, "evaluation")
+        _log_action(request, user, "evaluate", body.text, {"engine": doctor}, kept, outcome, did, usage)
         raise HTTPException(502, "The evaluation didn't finish. You were not charged.")
     evaluated_at = int(datetime.now(timezone.utc).timestamp() * 1000)
     stored = {**metrics, "evaluatedAt": evaluated_at}
@@ -451,12 +487,11 @@ def evaluate_draft(body: EvaluateIn, request: Request, user: dict = Depends(api_
             draft_store.save_evaluation(owner, did, body.text, stored)
     except (draft_store.StorageError, draft_store.DraftNotFound):
         log.exception("Could not store the evaluation on the draft")
-        if charged:
-            try:
-                users.refund_credits(user, cost)
-            except Exception:
-                log.exception("Refunding %s credits after a failed save failed", cost)
+        outcome, kept, _ = _refund_after_failure(user, cost if charged else 0, "evaluation save")
+        _log_action(request, user, "evaluate", body.text, {"engine": doctor}, kept, outcome, did, usage)
         raise HTTPException(503, "We couldn't save the evaluation. You were not charged.")
+    _log_action(request, user, "evaluate", body.text, {"engine": doctor}, cost if charged else 0, draft_id=did,
+                usage=usage)
     return JSONResponse({"doctor": doctor, "cost": cost, "balance": balance, "metrics": metrics,
                          "evaluatedAt": evaluated_at},
                         headers={"Cache-Control": "no-store"})
@@ -489,6 +524,8 @@ def humanize_text(body: HumanizeIn, request: Request, user: dict = Depends(api_u
         try:
             balance = users.charge_credits(user, cost)
         except users.InsufficientCredits:
+            _log_action(request, user, "remove_traits", body.text, {"strength": body.intensity},
+                        outcome="not_enough_credits")
             raise HTTPException(402, f"This change needs {cost} credits. Buy more credits to continue.")
         except Exception:
             log.exception("Charging credits for the Human Voice Tool failed")
@@ -497,12 +534,10 @@ def humanize_text(body: HumanizeIn, request: Request, user: dict = Depends(api_u
         result = tohuman.humanize(body.text, body.intensity)
     except tohuman.ToHumanError as exc:
         log.warning("Human Voice Tool failed: %s", exc)  # the message never contains a key
-        if cost:
-            try:
-                balance = users.refund_credits(user, cost)
-            except Exception:
-                log.exception("Refunding %s credits after a failed Human Voice call failed", cost)
+        outcome, kept, _ = _refund_after_failure(user, cost, "AI Traits Remover")
+        _log_action(request, user, "remove_traits", body.text, {"strength": body.intensity}, kept, outcome)
         raise HTTPException(502, "The AI Traits Remover didn't finish. You were not charged.")
+    _log_action(request, user, "remove_traits", body.text, {"strength": body.intensity}, cost)
     return JSONResponse({"text": result["text"], "cost": cost, "balance": balance, "words": result["words"],
                          "unchanged": result["unchanged"], "response": _public_response(result["raw"])},
                         headers={"Cache-Control": "no-store"})
@@ -531,6 +566,8 @@ def detect_ai(body: DetectIn, request: Request, user: dict = Depends(api_user)):
         try:
             balance = users.charge_credits(user, cost)
         except users.InsufficientCredits:
+            _log_action(request, user, "detect", body.text, {"detector": body.detector},
+                        outcome="not_enough_credits")
             raise HTTPException(402, f"This report needs {cost} credits. Buy more credits to continue.")
         except Exception:
             log.exception("Charging credits for the AI Detector failed")
@@ -539,12 +576,10 @@ def detect_ai(body: DetectIn, request: Request, user: dict = Depends(api_user)):
         result = detector.report(body.text, body.detector)
     except detector.DetectorError as exc:
         log.warning("AI Detector failed: %s", exc)  # the message never contains a key
-        if cost:
-            try:
-                balance = users.refund_credits(user, cost)
-            except Exception:
-                log.exception("Refunding %s credits after a failed AI Detector call failed", cost)
+        outcome, kept, _ = _refund_after_failure(user, cost, "AI Detector")
+        _log_action(request, user, "detect", body.text, {"detector": body.detector}, kept, outcome)
         raise HTTPException(502, "The AI report didn't finish. You were not charged.")
+    _log_action(request, user, "detect", body.text, {"detector": body.detector}, cost)
     return JSONResponse({"report": result, "cost": cost, "balance": balance},
                         headers={"Cache-Control": "no-store"})
 
@@ -664,7 +699,7 @@ def credit_confirm(body: CreditConfirmIn, request: Request, user: dict = Depends
 async def stripe_webhook(request: Request):
     """Stripe calls this. The signature check proves the request came from Stripe."""
     s = get_settings()
-    if not s.stripe_webhook_secret:
+    if not s.stripe_webhook:
         raise HTTPException(404, "Not Found")
     payload = await request.body()  # raw bytes: the signature is computed over the exact body
     try:
@@ -898,9 +933,80 @@ def create_reconstructor(body: ReconstructorIn, request: Request, user: dict = D
     return JSONResponse(item, status_code=201, headers=_NO_STORE)
 
 
-# ---- Admin: System page (Reconstructor tab) ----
+# ---- Admin: System page (Usage tab) ----
 
-@app.get("/api/admin/reconstructor")
+@app.get("/api/kylermin/usage")
+def admin_usage(days: int = 7, email: str = "", _: dict = Depends(require_admin_api)):
+    """Action counts, credits, words sent to each engine and tokens per model, from the activity log."""
+    if not 1 <= days <= 365:
+        raise HTTPException(422, "Days must be between 1 and 365.")
+    try:
+        data = activity.summary(days, email.strip()[:200])
+    except activity.azure_sql.StorageError:
+        log.exception("Admin usage view failed")
+        raise HTTPException(503, "Azure SQL isn't reachable right now. Try again in a minute.")
+    return JSONResponse(data, headers=_NO_STORE)
+
+
+@app.get("/api/kylermin/series")
+def admin_series(days: int = 1, item: str = "", email: str = "", _: dict = Depends(require_admin_api)):
+    """One action, engine or model over the last 20 periods, for the Operations graph."""
+    if not 1 <= days <= 365:
+        raise HTTPException(422, "Days must be between 1 and 365.")
+    try:
+        data = activity.series(days, item[:200], email.strip()[:200])
+    except activity.azure_sql.StorageError:
+        log.exception("Admin graph failed")
+        raise HTTPException(503, "Azure SQL isn't reachable right now. Try again in a minute.")
+    return JSONResponse(data, headers=_NO_STORE)
+
+
+@app.get("/api/kylermin/find-email")
+def admin_find_email(email: str = "", _: dict = Depends(require_admin_api)):
+    """Whether any account's email contains the search text."""
+    try:
+        found = users.email_exists(email.strip()[:200])
+    except Exception:
+        log.exception("Admin email search failed")
+        raise HTTPException(503, "The email search is temporarily unavailable.")
+    return JSONResponse({"found": found}, headers=_NO_STORE)
+
+
+@app.get("/api/kylermin/users")
+def admin_users(days: int = 7, _: dict = Depends(require_admin_api)):
+    """Total, new and active users. Profiles come from Cosmos; actions come from the SQL activity log."""
+    if not 1 <= days <= 365:
+        raise HTTPException(422, "Days must be between 1 and 365.")
+    try:
+        acted, complete = activity.user_periods(days, 20), True
+    except activity.azure_sql.StorageError:
+        log.exception("Admin user view: the activity log isn't reachable")
+        acted, complete = set(), False
+    try:
+        data = users.user_report(days, acted)
+    except Exception:
+        log.exception("Admin user view failed")
+        raise HTTPException(503, "User figures are temporarily unavailable.")
+    return JSONResponse({**data, "activityIncluded": complete}, headers=_NO_STORE)
+
+
+@app.get("/api/kylermin/purchases")
+def admin_purchases(days: int = 7, test: bool = False, email: str = "",
+                    _: dict = Depends(require_admin_api)):
+    """Who paid, how often and how much, from the purchase records in Cosmos."""
+    if not 1 <= days <= 365:
+        raise HTTPException(422, "Days must be between 1 and 365.")
+    try:
+        data = users.purchase_report(days, include_test=test, email=email.strip()[:200])
+    except Exception:
+        log.exception("Admin purchase view failed")
+        raise HTTPException(503, "Purchase history is temporarily unavailable.")
+    return JSONResponse(data, headers=_NO_STORE)
+
+
+# ---- Admin: Reconstructor (no tab on the System page; kept for stored requests) ----
+
+@app.get("/api/kylermin/reconstructor")
 def admin_reconstructor(_: dict = Depends(require_admin_api)):
     """Engine state and every user's pending Reconstructor requests, oldest first."""
     try:
@@ -916,7 +1022,7 @@ class ResultIn(BaseModel):
     result: str = Field(max_length=200_000)
 
 
-@app.get("/api/admin/reconstructor/requests/{request_id}")
+@app.get("/api/kylermin/reconstructor/requests/{request_id}")
 def admin_reconstructor_detail(request_id: str, _: dict = Depends(require_admin_api)):
     """Any user's request with its input and result, for the admin to work on."""
     found = _recon_guard(recon.admin_detail, request_id)
@@ -925,7 +1031,7 @@ def admin_reconstructor_detail(request_id: str, _: dict = Depends(require_admin_
     return JSONResponse(found, headers=_NO_STORE)
 
 
-@app.post("/api/admin/reconstructor/requests/{request_id}/result")
+@app.post("/api/kylermin/reconstructor/requests/{request_id}/result")
 def admin_reconstructor_result(request_id: str, body: ResultIn, request: Request,
                                user: dict = Depends(require_admin_api)):
     """Save the admin's result and mark the request done."""
@@ -939,7 +1045,7 @@ def admin_reconstructor_result(request_id: str, body: ResultIn, request: Request
     return JSONResponse(found, headers=_NO_STORE)
 
 
-@app.post("/api/admin/reconstructor/engine/reset")
+@app.post("/api/kylermin/reconstructor/engine/reset")
 def admin_reset_reconstructor_engines(request: Request, user: dict = Depends(require_admin_api)):
     """Set the Reconstructor engine count to 0 (for engines that crashed without disconnecting)."""
     _json_post(request)

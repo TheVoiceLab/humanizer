@@ -46,10 +46,10 @@ try:
     assert recon.set_result(str(uuid.uuid4()), "x") is None and recon.admin_detail("bad") is None
 
     client = TestClient(main.app)
-    for method, path in [("get", "/api/admin/reconstructor"), ("post", "/api/admin/reconstructor/engine/reset"),
-                         ("get", f"/api/admin/reconstructor/requests/{a['id']}"),
-                         ("post", f"/api/admin/reconstructor/requests/{a['id']}/result"),
-                         ("get", "/admin.js"), ("get", "/admin")]:
+    for method, path in [("get", "/api/kylermin/reconstructor"), ("post", "/api/kylermin/reconstructor/engine/reset"),
+                         ("get", f"/api/kylermin/reconstructor/requests/{a['id']}"),
+                         ("post", f"/api/kylermin/reconstructor/requests/{a['id']}/result"),
+                         ("get", "/kylermin.js"), ("get", "/kylermin")]:
         r = getattr(client, method)(path, follow_redirects=False)
         assert r.status_code in (401, 302, 303, 307), (path, r.status_code)
     print("OK: engine count connect/disconnect/reset (never below 0), pending list oldest-first, "

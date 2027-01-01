@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>System | Essay Doctor</title>
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/app.css?v=admin-16">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
@@ -16,49 +16,132 @@
   <a class="logo-link" href="/app.html"><h1 class="logo"><span class="logo-img" aria-hidden="true"></span><span class="wordmark">Essay <span class="accent">Doctor</span></span></h1></a>
   <div class="user">
     <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">☾</button>
-    <a href="/app.html">Workspace</a>
+    <a href="/workspace.html">Workspace</a>
+    <a href="/app.html">Quick tools</a>
     <form class="admin-signout" method="post" action="/logout"><button type="submit">Sign out</button></form>
   </div>
 </header>
 
 <main class="ws admin-ws">
-  <div class="ws-head">
-    <div>
-      <h2 class="ws-title">System</h2>
-      <p class="hint">Monitor and configure Essay.Doctor. Visible to admins only.</p>
+  <div class="admin-grid">
+    <section class="panel admin-panel" aria-labelledby="ops-title">
+      <div class="panel-head">
+        <h3 id="ops-title">Operations</h3>
+        <div class="admin-controls">
+          <form class="admin-search-row" id="u-email-form" role="search">
+            <input class="in admin-search" type="search" id="u-email" placeholder="Search by email…" aria-label="Search operations by email" maxlength="200" autocomplete="off">
+            <button type="submit" class="button small">Go</button>
+          </form>
+          <label class="usage-range"><span class="sr-only">Period</span>
+            <select class="in" id="u-days">
+              <option value="1" selected>Last 24 hours</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="365">Last 12 months</option>
+            </select>
+          </label>
+          <button type="button" class="button secondary small" id="u-refresh">Refresh</button>
+        </div>
+      </div>
+      <p class="form-msg" id="u-msg" role="alert" hidden></p>
+
+      <h4>Actions</h4>
+      <div class="usage-scroll"><table class="history-table">
+        <thead><tr><th scope="col">Action</th><th scope="col">Times</th><th scope="col">Failed or refused</th><th scope="col">Credits charged</th><th scope="col">Unique users</th></tr></thead>
+        <tbody id="u-actions"></tbody>
+      </table></div>
+
+      <h4>Words sent to engines</h4>
+      <div class="usage-scroll"><table class="history-table">
+        <thead><tr><th scope="col">Engine</th><th scope="col">Calls</th><th scope="col">Words sent</th><th scope="col">Credits charged</th><th scope="col">Est. cost (≈)</th><th scope="col">Unique users</th></tr></thead>
+        <tbody id="u-engines"></tbody>
+      </table></div>
+
+      <h4>Foundry models</h4>
+      <div class="usage-scroll"><table class="history-table">
+        <thead><tr><th scope="col">Model</th><th scope="col">Tool</th><th scope="col">Calls</th><th scope="col">Words</th><th scope="col">Input tokens</th><th scope="col">Response tokens</th><th scope="col">Credits charged</th><th scope="col">Unique users</th></tr></thead>
+        <tbody id="u-models"></tbody>
+      </table></div>
+
+      <div class="graph-head">
+        <h4 id="o-chart-title">Last 20 periods</h4>
+        <select class="in" id="o-item" aria-label="What to graph"></select>
+      </div>
+      <p class="chart-legend"><span class="key total"></span>Total to date (left scale) <span class="key active"></span><span id="o-unit">Per period</span> (right scale)</p>
+      <div class="line-chart" id="o-chart" role="img"></div>
+    </section>
+
+    <div class="admin-col">
+    <section class="panel admin-panel" aria-labelledby="users-title">
+      <div class="panel-head">
+        <h3 id="users-title">Users</h3>
+        <div class="admin-controls">
+          <label class="usage-range"><span class="sr-only">Period</span>
+            <select class="in" id="s-days">
+              <option value="1" selected>Last 24 hours</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="365">Last 12 months</option>
+            </select>
+          </label>
+          <button type="button" class="button secondary small" id="s-refresh">Refresh</button>
+        </div>
+      </div>
+      <p class="form-msg" id="s-msg" role="alert" hidden></p>
+      <p class="user-total">Total users <strong id="s-total">-</strong> <span class="info" tabindex="0" role="note" aria-label="Total users covers all time. Active means signed in or did something in the period." data-tip="Total users covers all time. Active means signed in or did something in the period.">i</span></p>
+      <div class="usage-scroll"><table class="history-table">
+        <thead><tr><th scope="col">Period</th><th scope="col">New users</th><th scope="col">Active users</th></tr></thead>
+        <tbody id="s-rows"></tbody>
+      </table></div>
+      <div class="info-head"><h4 id="s-chart-title">Last 20 periods</h4><span class="info" tabindex="0" role="note" aria-label="Older periods can undercount active users: only each user&#x27;s latest sign-in is kept, and actions are only logged since January 2027." data-tip="Older periods can undercount active users: only each user&#x27;s latest sign-in is kept, and actions are only logged since January 2027.">i</span></div>
+      <p class="chart-legend"><span class="key total"></span>New users (left scale) <span class="key active"></span>Active users (right scale)</p>
+      <div class="line-chart" id="s-chart" role="img"></div>
+    </section>
+
+    <section class="panel admin-panel" aria-labelledby="fin-title">
+      <div class="panel-head">
+        <h3 id="fin-title">Finance</h3>
+        <div class="admin-controls">
+          <form class="admin-search-row" id="p-email-form" role="search">
+            <input class="in admin-search" type="search" id="p-email" placeholder="Search by email…" aria-label="Search finance by email" maxlength="200" autocomplete="off">
+            <button type="submit" class="button small">Go</button>
+          </form>
+          <label class="usage-range"><span class="sr-only">Period</span>
+            <select class="in" id="p-days">
+              <option value="1" selected>Last 24 hours</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="365">Last 12 months</option>
+            </select>
+          </label>
+          <button type="button" class="button secondary small" id="p-refresh">Refresh</button>
+        </div>
+      </div>
+      <div class="info-head"><label class="hint"><input type="checkbox" id="p-show-test"> Show test payments</label><span class="info" id="p-test" tabindex="0" role="note" hidden>i</span></div>
+      <p class="form-msg" id="p-msg" role="alert" hidden></p>
+
+      <div class="info-head"><h4>Purchases</h4><span class="info" tabindex="0" role="note" aria-label="Received is an estimate: total paid less Stripe&#x27;s fee of $0.30 + 3% per payment." data-tip="Received is an estimate: total paid less Stripe&#x27;s fee of $0.30 + 3% per payment.">i</span></div>
+      <div class="usage-scroll"><table class="history-table">
+        <thead><tr><th scope="col">Period</th><th scope="col">Users who paid</th><th scope="col">Payments</th><th scope="col">Total paid</th><th scope="col">Received (≈)</th><th scope="col">Credits sold</th></tr></thead>
+        <tbody id="p-totals"></tbody>
+      </table></div>
+
+      <h4 id="p-chart-title">Last 20 periods</h4>
+      <p class="chart-legend"><span class="key total"></span>Total paid to date (left scale) <span class="key active"></span>Paid in the period (right scale)</p>
+      <div class="line-chart" id="p-chart" role="img"></div>
+
+      <h4 id="p-payers-title">Top 5 paying users</h4>
+      <div class="usage-scroll"><table class="history-table">
+        <thead><tr><th scope="col">Email</th><th scope="col">Payments</th><th scope="col">Total paid</th><th scope="col">Received (≈)</th><th scope="col">Credits bought</th><th scope="col">Last payment</th></tr></thead>
+        <tbody id="p-payers"></tbody>
+      </table></div>
+    </section>
     </div>
   </div>
-
-  <!-- One tab per tool. Only Reconstructor so far; others are added as they move to Azure SQL. -->
-  <div class="app-nav admin-tabs" role="tablist" aria-label="Tools">
-    <button class="tool-tab" role="tab" id="atab-reconstructor" aria-controls="apanel-reconstructor" aria-selected="true" type="button">Reconstructor</button>
-  </div>
-
-  <section class="panel admin-panel" id="apanel-reconstructor" role="tabpanel" aria-labelledby="atab-reconstructor">
-    <div class="panel-head">
-      <h3>Reconstructor</h3>
-      <button type="button" class="button secondary small" id="r-refresh">Refresh</button>
-    </div>
-
-    <div class="engine-row">
-      <dl class="status-panel engine-panel">
-        <div><dt>Number of engines</dt><dd id="r-engine"><span class="eng">Checking...</span></dd></div>
-        <div><dt>Last changed</dt><dd id="r-engine-changed">-</dd></div>
-      </dl>
-      <button type="button" class="button secondary" id="r-engine-reset" disabled
-              title="Use this if an engine crashed without disconnecting">Reset to 0</button>
-    </div>
-    <p class="form-msg" id="r-msg" role="alert" hidden></p>
-
-    <div class="panel-head">
-      <h3>Pending requests</h3>
-      <span class="count" id="r-count"></span>
-    </div>
-    <p class="hint" id="r-empty" hidden>No pending requests.</p>
-    <p class="hint">Click a request to see the user's input and write the result. Saving marks it done.</p>
-    <ul class="jobs" id="r-list"></ul>
-  </section>
 </main>
-<script src="/admin.js"></script>
+<script src="/kylermin.js"></script>
 </body>
 </html>

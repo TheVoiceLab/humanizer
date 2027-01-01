@@ -236,8 +236,7 @@
     const none = !active();
     editor.disabled = none;
     title.disabled = none;
-    $("draft-delete").disabled = none;
-    $("draft-evaluate").disabled = none;
+      $("draft-evaluate").disabled = none;
     editor.placeholder = none ? "No draft open. Click + New to start one." : "Paste or write your draft here…";
     title.placeholder = none ? "" : "Untitled draft";
   }
@@ -260,7 +259,15 @@
       meta.textContent = `${wordsOf(d.text).length.toLocaleString()} words · ${ago(d.updated)}`;
       b.append(t, meta);
       b.addEventListener("click", () => openDraft(d.id));
-      li.append(b);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "draft-del";
+      del.textContent = "×";
+      del.title = "Delete draft";
+      del.setAttribute("aria-label", `Delete draft "${d.title || "Untitled draft"}"`);
+      del.addEventListener("click", () => askDeleteDraft(d));
+      li.className = "draft-row";
+      li.append(b, del);
       list.append(li);
     }
   }
@@ -295,7 +302,23 @@
     return markSaved();
   }
 
+  // "Save as revision", or a gray "Saved ✓" when the editor already matches the latest revision and the
+  // draft is on the server.
+  function paintSave() {
+    const btn = $("draft-save");
+    if (btn.querySelector(".btn-spinner")) return; // saving now
+    const d = active();
+    const revs = d ? revisionsOf(d) : [];
+    const stored = Boolean(d) && JSON.stringify([d.title, d.text]) === d.savedKey && revs.every((r) => r.id);
+    const saved = stored && revs.length > 0 && revs[revs.length - 1].text === editor.value;
+    const nothing = !d || (stored && !editor.value.trim());
+    btn.textContent = saved ? "Saved ✓" : "Save as revision";
+    btn.disabled = saved || nothing;
+    btn.classList.toggle("is-saved", btn.disabled);
+  }
+
   function paintRevisions() {
+    paintSave();
     const d = active();
     const revs = d ? revisionsOf(d) : [];
     $("rev-count").textContent = `${revs.length}/${MAX_REVISIONS}`;
@@ -417,7 +440,7 @@
     markDirty(); // the editor now differs from the saved draft; Save makes it a revision
     refresh();
     paintRevisions();
-    toast("Revision loaded into the editor. Click Save to keep it.");
+    toast("Revision loaded into the editor. Click “Save as revision” to keep it.");
   }
 
   function openDraft(id) {
@@ -445,7 +468,9 @@
       JSON.stringify([d.title, d.text]) !== d.savedKey || (d.revisions || []).some((r) => !r.id));
   }
   function setDirty() {
-    if (!saving) $("save-state").textContent = hasUnsaved() ? "Unsaved changes" : "Saved";
+    // The Save button already shows that there's something to save, so nothing is written for that.
+    if (!saving) $("save-state").textContent = hasUnsaved() ? "" : "Saved";
+    paintSave();
   }
   let saving = false;
   let saveAgain = false; // a commit arrived while a save was running; save once more when it ends
@@ -505,13 +530,17 @@
   }
   $("draft-save").addEventListener("click", async () => {
     const btn = $("draft-save");
+    // Save what is on screen now: take the title and text from the fields, and always send them.
+    markDirty();
+    const d = active();
+    if (d) d.savedKey = undefined;
     btn.disabled = true;
     setBusy(btn, true);
     try {
       if (await commit("Saved by you")) toast("Draft saved.");
     } finally {
       setBusy(btn, false);
-      btn.disabled = false;
+      paintSave();
     }
   });
 
@@ -601,18 +630,18 @@
   });
 
   const deleteDialog = $("delete-dialog");
-  $("draft-delete").addEventListener("click", () => {
-    const d = active();
-    if (!d) return;
+  let draftToDelete = null;
+  function askDeleteDraft(d) {
+    draftToDelete = d;
     $("delete-text").textContent = `"${d.title.trim() || "Untitled draft"}" and its ${revisionsOf(d).length} revisions will be removed. This cannot be undone.`;
     deleteDialog.showModal();
-  });
+  }
   for (const id of ["delete-close", "delete-cancel"]) $(id).addEventListener("click", () => deleteDialog.close());
   // Delete removes the draft and its revisions on the server right away. A draft that was never saved
   // only exists in the page, so it is just dropped.
   $("delete-confirm").addEventListener("click", async () => {
-    const d = active();
-    if (!d) return;
+    const d = draftToDelete;
+    if (!d || !drafts.includes(d)) return;
     const btn = $("delete-confirm");
     btn.disabled = true;
     setBusy(btn, true);
@@ -625,9 +654,13 @@
       deleteDialog.close();
       const i = drafts.indexOf(d);
       drafts.splice(i, 1);
-      current = drafts.length ? drafts[Math.min(i, drafts.length - 1)].id : null;
-      if (current) openDraft(current);
-      else { title.value = ""; editor.value = ""; paintDrafts(); paintRevisions(); refresh(); }
+      draftToDelete = null;
+      if (d.id !== current) paintDrafts(); // deleted another draft: the open one stays as it is
+      else {
+        current = drafts.length ? drafts[Math.min(i, drafts.length - 1)].id : null;
+        if (current) openDraft(current);
+        else { title.value = ""; editor.value = ""; paintDrafts(); paintRevisions(); refresh(); }
+      }
       setDirty();
       toast("Draft deleted.");
     } catch (e) {
@@ -1247,4 +1280,13 @@
     setDirty();
   }).catch((e) => toast(e.message));
   handleCheckoutReturn();
+  // Admins get a System link. Only they are told the address; the server checks admin on the page itself.
+  fetch("/api/session", { credentials: "same-origin" })
+    .then((r) => r.json())
+    .then((s) => {
+      if (!s.adminUrl) return;
+      $("admin-link").href = s.adminUrl;
+      $("admin-link").hidden = false;
+    })
+    .catch(() => {});
 })();

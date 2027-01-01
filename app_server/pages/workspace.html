@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Essay Doctor Workspace</title>
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/app.css?v=quick-12">
-<link rel="stylesheet" href="/workspace.css?v=short-1">
+<link rel="stylesheet" href="/app.css?v=quick-13">
+<link rel="stylesheet" href="/workspace.css?v=save-1">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
@@ -20,6 +20,7 @@
     <button type="button" class="credit-pill" id="balance-pill" title="Your credits. Click for payment history" aria-haspopup="dialog"><span class="sr-only">Credits:</span><strong id="balance">&hellip;</strong>&nbsp;credits</button>
     <button type="button" class="button small" id="buy-credits" aria-haspopup="dialog">Buy credits</button>
     <a class="button secondary small" href="/app.html">Quick tool mode</a>
+    <a class="button secondary small" id="admin-link" hidden>System</a>
     <!-- POST only, like the tools page: another site can't sign a visitor out with a link -->
     <form class="ws-signout" method="post" action="/logout"><button type="submit" class="button secondary small">Sign out</button></form>
   </div>
@@ -40,7 +41,7 @@
         <label class="sr-only" for="draft-search">Search drafts</label>
         <input class="in" type="search" id="draft-search" placeholder="Search drafts…" autocomplete="off">
         <ul class="draft-list" id="draft-list"></ul>
-        <p class="hint">Drafts are kept in this browser for the preview.</p>
+        
       </div>
     </section>
 
@@ -65,8 +66,8 @@
       <input class="in editor-title" id="draft-title" maxlength="120" placeholder="Untitled draft" autocomplete="off">
       <div class="head-actions">
         <span class="hint" id="save-state">Saved</span>
-        <button type="button" class="button small" id="draft-save">Save</button>
-        <button type="button" class="button small delete" id="draft-delete">Delete draft</button>
+        <button type="button" class="button small" id="draft-save" title="Save the text in the editor as a new revision">Save as revision</button>
+        
         <button type="button" class="fold-btn" aria-expanded="true" aria-controls="editor-body" aria-label="Fold Editor"></button>
       </div>
     </div>
@@ -272,8 +273,8 @@
     <h3 id="rev-policy-title">About revisions</h3>
     <button class="icon-btn" id="rev-policy-close" type="button" aria-label="Close">&times;</button>
   </div>
-  <p class="hint">A revision is saved each time you click Save, and each time a tool or an undo changes the draft.</p>
-  <p class="hint">Restore loads a revision into the editor without creating a new one. Click Save to keep it as the draft.</p>
+  <p class="hint">A revision is saved each time you click Save as revision, and each time a tool or an undo changes the draft.</p>
+  <p class="hint">Restore loads a revision into the editor without creating a new one. Click Save as revision to keep it as the draft.</p>
   <p class="hint">We support up to 10 revisions per draft. The oldest is removed when a new one is added.</p>
 </dialog>
 
@@ -440,6 +441,6 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="/workspace.js?v=detector-9"></script>
+<script src="/workspace.js?v=save-2"></script>
 </body>
 </html>

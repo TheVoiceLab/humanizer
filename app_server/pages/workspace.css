@@ -27,6 +27,13 @@
 .draft-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; max-height: 60vh; overflow-y: auto; }
 .draft-item { display: grid; gap: 0.15rem; width: 100%; padding: 0.6rem 0.7rem; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .draft-item:hover { background: var(--hover); }
+#draft-save.is-saved, #draft-save.is-saved:hover { background: #9ca3af; border-color: #9ca3af; color: #111827; opacity: 1; cursor: default; }
+
+/* A small × in the corner of each draft's card; the title leaves room for it. */
+.draft-row { position: relative; }
+.draft-row .draft-item { padding-right: 2.2rem; }
+.draft-del { position: absolute; top: 0.35rem; right: 0.35rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.draft-del:hover, .draft-del:focus-visible { background: var(--hover); color: #b42318; }
 .draft-item[aria-current="true"] { border-color: var(--brand); background: var(--brand-soft); }
 .draft-item strong { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .draft-item span { color: var(--muted); font-size: 0.78rem; }

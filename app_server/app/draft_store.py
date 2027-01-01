@@ -182,7 +182,7 @@ def save_evaluation(user_id: str, draft_id: str, text: str, evaluation: dict) ->
 def save_draft(user_id: str, draft_id: str, title: str, text: str, updated_ms: int,
                new_revisions: list[dict]) -> dict:
     """Create or update the draft's text and title, add the new revisions, trim to MAX_REVISIONS,
-    and return the saved draft. The evaluation is not changed here."""
+    and return the saved draft, with "created" True when it is new. The evaluation is not changed here."""
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     updated = _to_dt(updated_ms)
 
@@ -190,7 +190,8 @@ def save_draft(user_id: str, draft_id: str, title: str, text: str, updated_ms: i
         # Lock the draft row (or the key where it would be) so two saves of one draft run one at a time.
         cur.execute("SELECT UserId FROM dbo.Drafts WITH (UPDLOCK, HOLDLOCK) WHERE Id = ?", (draft_id,))
         row = cur.fetchone()
-        if row is None:
+        created = row is None
+        if created:
             cur.execute("INSERT INTO dbo.Drafts (Id, UserId, Title, DraftText, CreatedAt, UpdatedAt) "
                         "VALUES (?, ?, ?, ?, ?, ?)", (draft_id, user_id, title, text, now, updated))
         elif row[0] != user_id:
@@ -207,7 +208,7 @@ def save_draft(user_id: str, draft_id: str, title: str, text: str, updated_ms: i
         cur.execute("DELETE FROM dbo.DraftRevisions WHERE DraftId = ? AND Seq NOT IN ("
                     "  SELECT TOP (?) Seq FROM dbo.DraftRevisions WHERE DraftId = ? ORDER BY Seq DESC)",
                     (draft_id, MAX_REVISIONS, draft_id))
-        return _read_one(cur, draft_id)
+        return {**_read_one(cur, draft_id), "created": created}
     return _run(work)
 
 

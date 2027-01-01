@@ -382,7 +382,8 @@
       $("user-email").textContent = s.email || "";
       const initial = (s.email || "").charAt(0).toUpperCase();
       if (initial) $("avatar-initial").textContent = initial;
-      $("admin-link").hidden = !s.isAdmin; // display only; the server checks admin on /admin itself
+      if (s.adminUrl) $("admin-link").href = s.adminUrl; // only admins are told the address
+      $("admin-link").hidden = !s.adminUrl; // display only; the server checks admin on the page itself
     })
     .catch(() => {});
 

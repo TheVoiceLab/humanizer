@@ -13,8 +13,9 @@ import json
 import math
 import re
 
-from openai import OpenAI, OpenAIError
+from openai import OpenAIError
 
+from . import foundry
 from .config import get_settings
 
 BASE_COST = 1
@@ -94,28 +95,7 @@ def _deployment(doctor: str) -> str:
 
 
 def configured() -> bool:
-    s = get_settings()
-    return bool(s.foundry_openai_endpoint and s.foundry_api_key)
-
-
-def _client() -> OpenAI:
-    s = get_settings()
-    # Same base URL form as experiment/llm_direct: the endpoint with a trailing slash.
-    return OpenAI(base_url=s.foundry_openai_endpoint.strip().rstrip("/") + "/",
-                  api_key=s.foundry_api_key, timeout=120, max_retries=1)
-
-
-def _model_text(client: OpenAI, model: str, instructions: str, user_input: str) -> str:
-    """Responses API first; Chat Completions for deployments that don't support it."""
-    try:
-        response = client.responses.create(model=model, instructions=instructions, input=user_input,
-                                           max_output_tokens=MAX_OUTPUT_TOKENS)
-        return response.output_text or ""
-    except OpenAIError:
-        response = client.chat.completions.create(
-            model=model, max_tokens=MAX_OUTPUT_TOKENS,
-            messages=[{"role": "system", "content": instructions}, {"role": "user", "content": user_input}])
-        return response.choices[0].message.content or ""
+    return foundry.configured()
 
 
 def _json_object(text: str) -> dict:
@@ -151,12 +131,13 @@ def _checked(raw: object) -> dict:
     return out
 
 
-def evaluate(text: str, doctor: str) -> dict:
-    """Ask the team's model for the characteristics of `text`. Raises EvaluationError on any failure."""
+def evaluate(text: str, doctor: str, usage: dict | None = None) -> dict:
+    """Ask the team's model for the characteristics of `text`. Raises EvaluationError on any failure.
+    `usage`, when given, is filled with the model name and token counts, even if the reply is unusable."""
     if not configured():
         raise EvaluationError("evaluation is not configured")
     try:
-        reply = _model_text(_client(), _deployment(doctor), PROMPT, text)
+        reply = foundry.model_text(_deployment(doctor), PROMPT, text, usage, MAX_OUTPUT_TOKENS)
     except OpenAIError as exc:
         raise EvaluationError("the model call failed") from exc
     return _checked(_json_object(reply))

@@ -8,7 +8,7 @@ Credits are added only after Stripe confirms the payment, and each Checkout Sess
 credits once (see users.credit_purchase). Fulfilment runs from two places, either of which is
 enough on its own:
   - when the buyer returns from Checkout (confirm_return), which works without any webhook;
-  - from the Stripe webhook (checkout.session.completed), if STRIPE_WEBHOOK_SECRET is set.
+  - from the Stripe webhook (checkout.session.completed), if STRIPE_WEBHOOK is set.
 
 Pricing: the payment platform takes $0.30 + 3% of each payment, so a payment of P cents adds
 round((P - 30) * 0.97) credits (1 credit = 1 cent of what reaches us).
@@ -122,7 +122,7 @@ def confirm_return(s: Settings, user: dict, session_id: str) -> dict:
 
 def handle_webhook(s: Settings, payload: bytes, signature: str) -> None:
     """Verify a Stripe webhook and fulfil completed credit purchases."""
-    event = stripe.Webhook.construct_event(payload, signature, s.stripe_webhook_secret)
+    event = stripe.Webhook.construct_event(payload, signature, s.stripe_webhook)
     if event["type"] in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         session = _plain(event["data"]["object"])
         if (session.get("metadata") or {}).get("kind") == KIND:
