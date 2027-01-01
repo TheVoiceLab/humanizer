@@ -11,7 +11,7 @@
     human: {
       title: "AI Traits Remover",
       desc: "Removes the patterns AI detectors look for, while keeping your meaning.",
-      rate: "Price: 10 credits per 500 words",
+      block: 500, // words per price step
       max: 2000,
       cost: (w) => (w > 0 ? Math.ceil(w / 500) * 10 : 0),
       action: () => "Remove AI traits",
@@ -19,7 +19,7 @@
     detect: {
       title: "AI Detector Report",
       desc: "Content detection from mainstream AI detectors.",
-      rate: "Price: 25 credits per 500 words",
+      block: 500,
       max: 10000,
       cost: (w) => (w > 0 ? Math.ceil(w / 500) * 25 : 0),
       action: () => `Connect ${checked("detector").closest("label").querySelector("strong").textContent}`,
@@ -27,7 +27,7 @@
     evaluate: {
       title: "Draft Evaluation",
       desc: "Scores your writing: vocabulary, sentences, voice, coherence, originality and CEFR level.",
-      rate: "", // each engine card shows its own price
+      block: 0, // no price line: each engine card shows its own price
       max: Infinity,
       cost: (w) => evalCost(w, Number(checked("engine").dataset.multiplier)),
       action: () => `Evaluate with ${checked("engine").closest("label").querySelector("strong").textContent}`,
@@ -35,7 +35,13 @@
   };
   // Per started 1,000 words × the engine's rate (Basic 0, Alternative 0.5, Advanced 1, Premium 2), rounded up, at least 1.
   const evalCost = (w, m) => (m === 0 || w === 0 ? 0 : Math.max(1, Math.ceil(Math.ceil(w / 1000) * m)));
-  const engineRate = (m) => (m === 0 ? "Always free" : `${m} credit${m > 1 ? "s" : ""} per 1,000 words`);
+  // Prices are always given as "N credits for a–b words": the price step the text falls in (the first one
+  // when the box is empty).
+  const band = (w, size) => {
+    const n = Math.max(1, Math.ceil(w / size));
+    return `${((n - 1) * size + 1).toLocaleString()}–${(n * size).toLocaleString()}`;
+  };
+  const engineRate = (w, m) => (m === 0 ? "Always free" : `${credits(evalCost(w || 1, m))} for ${band(w, 1000)} words`);
   const checked = (name) => document.querySelector(`input[name="${name}"]:checked`);
   const TOOL_IDS = Object.keys(TOOLS);
 
@@ -165,7 +171,6 @@
     $("quick").setAttribute("aria-labelledby", `tab-${id}`);
     $("q-title").textContent = TOOLS[id].title;
     $("q-desc").textContent = TOOLS[id].desc;
-    $("q-rate").textContent = TOOLS[id].rate; // empty for Draft Evaluation: the line takes no space
     clearOutput();
     showMessage("");
     placeIndicator();
@@ -190,10 +195,11 @@
     // Engine cards show their price for this text.
     for (const input of document.querySelectorAll('input[name="engine"]')) {
       const m = Number(input.dataset.multiplier);
-      // Just the rate: the cost for this text is on the Run button.
-      input.closest("label").querySelector("[data-engine-price]").textContent = engineRate(m);
+      input.closest("label").querySelector("[data-engine-price]").textContent = engineRate(w, m);
     }
     const cost = t.cost(w);
+    // Empty for Draft Evaluation: the line then takes no space.
+    $("q-rate").textContent = t.block ? `${credits(t.cost(w || 1))} for ${band(w, t.block)} words` : "";
     const problem = !w ? "" // an empty box needs no warning; Run just stays disabled
       : w > t.max ? `${t.title} takes up to ${t.max.toLocaleString()} words. Shorten your text.`
       : balance !== null && cost > balance ? "Not enough credits. Buy more credits to continue." : "";
@@ -205,7 +211,7 @@
     // With no text, the rate is already on the page (price line or engine card), so the button only names the action.
     run.textContent = w ? `${t.action()} · ${credits(cost)}` : t.action();
     run.disabled = !w || Boolean(problem);
-    run.classList.toggle("short", balance !== null && cost > balance); // gray: not enough credits
+    run.classList.toggle("short", run.disabled); // gray: nothing to run, too long, or not enough credits
   }
   text.addEventListener("input", paint);
   for (const input of document.querySelectorAll(".quick-opts input")) input.addEventListener("change", paint);
@@ -420,6 +426,7 @@
     }
   }
   $("history-close").addEventListener("click", () => historyDialog.close());
+  $("credit-history").addEventListener("click", () => { creditDialog.close(); openHistory(); });
 
   const accountBtn = $("account-btn");
   const accountMenu = $("account-menu");
@@ -433,7 +440,15 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !accountMenu.hidden) { setAccountMenu(false); accountBtn.focus(); } });
 
   // ---- start ----
-  select(location.hash.slice(1));
+  // Text typed into the home page's try box (kept by home.js across sign-in): open the AI Traits
+  // Remover with it. Read once; nothing runs (or is charged) until the user presses the button.
+  let pending = null;
+  try {
+    pending = sessionStorage.getItem("ed-try-text");
+    sessionStorage.removeItem("ed-try-text");
+  } catch { /* storage blocked: the box just starts empty */ }
+  if (pending) text.value = pending;
+  select(pending ? "human" : location.hash.slice(1));
   refreshCredits();
   handleCheckoutReturn();
   setInterval(() => { if (!document.hidden) refreshCredits(); }, 30000);

@@ -120,6 +120,8 @@
 .rev-meta { color: var(--muted); font-size: 0.76rem; }
 .rev-actions { display: flex; gap: 0.4rem; }
 .rev-actions .button { padding: 0.2rem 0.6rem; font-size: 0.78rem; }
+.rev-actions .button.icon { display: grid; place-items: center; width: 2rem; height: 1.8rem; padding: 0; }
+.rev-actions .button.icon svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Editor */
 .editor-head .editor-title { flex: 1; min-width: 0; font-size: 1.2rem; font-weight: 600; }

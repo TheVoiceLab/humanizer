@@ -6,7 +6,7 @@
 <title>Essay Doctor Workspace</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/app.css?v=quick-13">
-<link rel="stylesheet" href="/workspace.css?v=save-1">
+<link rel="stylesheet" href="/workspace.css?v=icons-1">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
@@ -17,8 +17,12 @@
   <p class="studio-title studio-pricing-note">Many services have an always-free tier. For advanced services, or ones we can't offer free, 1 credit costs roughly 1 cent.</p>
   <div class="app-top-end">
     <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">&#9790;</button>
-    <button type="button" class="credit-pill" id="balance-pill" title="Your credits. Click for payment history" aria-haspopup="dialog"><span class="sr-only">Credits:</span><strong id="balance">&hellip;</strong>&nbsp;credits</button>
-    <button type="button" class="button small" id="buy-credits" aria-haspopup="dialog">Buy credits</button>
+    <button type="button" class="credit-pill" id="buy-credits" title="Purchase credits" aria-haspopup="dialog">
+      <svg class="credit-coin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+      <span class="sr-only">Credits:</span><strong id="balance">&hellip;</strong>
+      <span class="credit-plus" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="sr-only">Purchase more</span>
+    </button>
     <a class="button secondary small" href="/app.html">Quick tool mode</a>
     <a class="button secondary small" id="admin-link" hidden>System</a>
     <!-- POST only, like the tools page: another site can't sign a visitor out with a link -->
@@ -125,14 +129,10 @@
         <!-- Pick a tool; its settings pane below changes to match.
              To add a tool: add an <option> here and a .tool-pane with data-tool set to the same value. -->
         <label class="field tool-picker">
-          <span>Tool</span>
+          <span class="sr-only">Tool</span>
           <select class="in" id="tool-select" autocomplete="off">
             <option value="human">AI Traits Remover</option>
             <option value="detect">AI Detector Report</option>
-            <option value="style" disabled>Style Tool: Learn from the masters (coming soon)</option>
-            <option value="describe" disabled>Description Tool: human written descriptions (coming soon)</option>
-            <option value="plot" disabled>Plot Tool: try your story's events in a different order (coming soon)</option>
-            <option value="certify" disabled>No AI Certification: provide an official detector report (coming soon)</option>
           </select>
         </label>
 
@@ -353,6 +353,7 @@
     </button>
   </div>
   <p class="form-msg" id="credit-msg" role="alert" hidden></p>
+  <div class="form-actions"><button type="button" class="button secondary small" id="credit-history">Payment history</button></div>
 </dialog>
 
 <!-- Evaluate: choose who evaluates the draft, then confirm. Prices are for this draft. -->
@@ -441,6 +442,6 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="/workspace.js?v=save-2"></script>
+<script src="/workspace.js?v=icons-3"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 (function () {
   "use strict";
-  var SIGNUP_URL = "/login/external?next=/mode.html";
+  var SIGNIN_URL = "/login/external?next=/app.html"; /* the provider's page offers both sign up and log in */
+  var TOOL_URL = "/app.html#human";
+  var TEXT_KEY = "ed-try-text";
   var MIN_CHARS = 100;
   var MAX_CHARS = 20000;
   var MAX_FILE = 1024 * 1024;
@@ -139,19 +141,46 @@
     go.setAttribute("aria-busy", "true");
     go.setAttribute("aria-label", "Processing");
     go.innerHTML = '<span class="lp-button-spin" aria-hidden="true"></span>';
-    msg.hidden = false;
-    msg.className = "lp-try-msg";
-    msg.innerHTML = '<span class="lp-spin" aria-hidden="true"></span><span>Humanizing your text\u2026</span>';
-    setTimeout(function () {
-      msg.innerHTML = "";
-      var a = document.createElement("a");
-      a.href = SIGNUP_URL;
-      a.textContent = "Sign up now";
-      msg.appendChild(a);
-      msg.appendChild(document.createTextNode(" to see the result."));
-      setTimeout(function () { window.location.href = SIGNUP_URL; }, 1500);
-    }, 1800);
+    msg.hidden = true;
+
+    /* app.js picks the text up from here. sessionStorage stays in this tab and survives the sign-in redirects. */
+    try {
+      sessionStorage.setItem(TEXT_KEY, textarea.value);
+    } catch (err) {
+      reset();
+      show("Your browser is blocking storage, so we can't carry your text over. Copy it before you sign in.", true);
+      return;
+    }
+
+    fetch("/api/session", { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (s) { return !!s.signedIn; })
+      .catch(function () { return false; }) /* the tool page itself still requires sign-in */
+      .then(function (signedIn) {
+        if (signedIn) { window.location.href = TOOL_URL; return; }
+        msg.hidden = false;
+        msg.className = "lp-try-msg";
+        msg.innerHTML = "";
+        var a = document.createElement("a");
+        a.href = SIGNIN_URL;
+        a.textContent = "Sign up or log in";
+        msg.appendChild(a);
+        msg.appendChild(document.createTextNode(" to continue. Your text will be waiting."));
+        setTimeout(function () { window.location.href = SIGNIN_URL; }, 1500);
+      });
   });
+
+  var goIcon = go.innerHTML;
+  function reset() {
+    running = false;
+    go.classList.remove("is-loading");
+    go.removeAttribute("aria-busy");
+    go.setAttribute("aria-label", "Humanize");
+    go.innerHTML = goIcon;
+    refresh();
+  }
+  /* Coming back with the Back button can restore the page mid-spin. */
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { msg.hidden = true; reset(); } });
 
   refresh();
 })();

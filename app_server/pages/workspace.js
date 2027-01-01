@@ -317,6 +317,26 @@
     btn.classList.toggle("is-saved", btn.disabled);
   }
 
+  // Icon buttons: the name shows on hover and is read out by screen readers.
+  function setIcon(button, icon, label) {
+    const paths = {
+      view: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+      restore: "M4 10h10a5 5 0 0 1 0 10H9 M8 6l-4 4 4 4",
+      delete: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5",
+    };
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", paths[icon]);
+    svg.append(path);
+    button.append(svg);
+    button.classList.add("icon");
+    button.title = label;
+    button.setAttribute("aria-label", label);
+  }
+
   function paintRevisions() {
     paintSave();
     const d = active();
@@ -346,29 +366,30 @@
       when.className = "rev-meta";
       when.textContent = ago(r.at);
       when.title = new Date(r.at).toLocaleString();
-      top.append(name, when);
+      top.append(name);
       const meta = document.createElement("div");
       meta.className = "rev-meta";
       const prev = i > 0 ? revs[i - 1].words : null;
       const diff = prev === null ? "" : ` (${r.words - prev >= 0 ? "+" : ""}${r.words - prev})`;
-      meta.textContent = `${r.words.toLocaleString()} words${diff}${isCurrent ? " · current text" : ""}`;
+      // The shading already marks the revision that matches the current text.
+      meta.append(`${r.words.toLocaleString()} words${diff} · `, when);
       const actions = document.createElement("div");
       actions.className = "rev-actions";
       const view = document.createElement("button");
       view.type = "button";
       view.className = "button secondary small";
-      view.textContent = "View";
+      setIcon(view, "view", "View this revision");
       view.addEventListener("click", () => viewRevision(r));
       const restore = document.createElement("button");
       restore.type = "button";
       restore.className = "button secondary small";
-      restore.textContent = "Restore";
+      setIcon(restore, "restore", "Restore into the editor");
       restore.disabled = isCurrent;
       restore.addEventListener("click", () => restoreRevision(r));
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "button secondary small";
-      remove.textContent = "Delete";
+      setIcon(remove, "delete", "Delete this revision");
       remove.addEventListener("click", () => askDeleteRevision(r));
       actions.append(view, restore, remove);
       li.append(top, meta, actions);
@@ -756,7 +777,7 @@
   };
   $("buy-credits").addEventListener("click", () => { creditMsg(""); creditDialog.showModal(); });
 
-  // ---- Payment history: opened by clicking the credit balance ----------------------------------
+  // ---- Payment history: opened from the purchase dialog ----------------------------------------
   const historyDialog = $("history-dialog");
   async function openHistory() {
     const status = $("history-status");
@@ -795,7 +816,7 @@
       status.textContent = e.message;
     }
   }
-  $("balance-pill").addEventListener("click", openHistory);
+  $("credit-history").addEventListener("click", () => { creditDialog.close(); openHistory(); });
   $("history-close").addEventListener("click", () => historyDialog.close());
   $("credit-dialog-close").addEventListener("click", () => creditDialog.close());
   // Back from Stripe Checkout: ?credits=success&session_id=cs_... or ?credits=cancelled
