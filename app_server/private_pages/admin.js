@@ -25,10 +25,9 @@
   const num = (n) => Number(n || 0).toLocaleString();
 
   // Estimated provider cost, worked out here: words sent × US cents per word, the same rate for every engine.
-  // Small amounts keep up to 4 decimals of a dollar.
+  // Shown in cents, with up to 2 decimals.
   const CENTS_PER_WORD = 0.045;
-  const cost = (words) => `$${((words * CENTS_PER_WORD) / 100)
-    .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+  const cost = (words) => `${(words * CENTS_PER_WORD).toLocaleString(undefined, { maximumFractionDigits: 2 })}¢`;
 
   function fill(id, rows, columns) {
     const body = $(id);
