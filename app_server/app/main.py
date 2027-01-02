@@ -28,7 +28,8 @@ app.add_middleware(
     secret_key=settings.session_secret,
     https_only=settings.cookie_secure,
     same_site="lax",
-    max_age=8 * 3600,
+    # Sliding: each visit renews the cookie, so only visitors who stay away this long sign in again.
+    max_age=settings.session_days * 24 * 3600,
     session_cookie="essay_doctor_session",
 )
 

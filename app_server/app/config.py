@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     base_url: str = "http://localhost:8000"
     session_secret: str
     cookie_secure: bool = False
+    # How long a signed-in visitor stays signed in without visiting (days).
+    session_days: int = 30
 
     entra_client_id: str = ""
     entra_client_secret: str = ""
