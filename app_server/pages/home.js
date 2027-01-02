@@ -17,7 +17,7 @@
 
   /* Flipping word */
   var flip = document.getElementById("flip");
-  var words = ["essays", "reports", "articles", "emails", "cover letters", "stories"];
+  var words = ["essays", "reports", "articles", "emails", "letters", "stories"];
   var textarea = document.getElementById("try-text");
   var idx = 0;
   var pos = words[0].length;
@@ -41,6 +41,18 @@
       if (pos <= 0) { deleting = false; idx = (idx + 1) % words.length; delay = 250; } else { delay = 45; }
     }
     setTimeout(tick, delay);
+  }
+  // Reserve the width of the longest word: one invisible copy of each word sits in the same spot,
+  // so the rest of the headline stays still while the word types (see .lp-type in home.css).
+  if (flip) {
+    var box = flip.closest(".lp-type");
+    words.forEach(function (word) {
+      var size = document.createElement("span");
+      size.className = "lp-type-size";
+      size.setAttribute("aria-hidden", "true");
+      size.textContent = word;
+      box.appendChild(size);
+    });
   }
   if (flip && !reduce) { deleting = true; setTimeout(tick, 1600); }
 

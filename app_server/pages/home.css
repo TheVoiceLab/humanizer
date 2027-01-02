@@ -346,10 +346,33 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-sub { margin: 1.6rem auto 0; max-width: 40rem; font-size: 1.25rem; color: var(--lp-body); }
 .lp-sub strong { color: var(--lp-ink); }
 
+/* Playfair Display (SIL Open Font License), served from this site: the security policy allows only
+   fonts from 'self'. Latin subset, bold only, for the hero's typed word. */
+@font-face {
+  font-family: "Playfair Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/playfair-display-700-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* Hero headline: three stable lines with a flipping word */
 .lp-hero .lp-line { display: block; }
 .lp-hero .lp-line:first-child { white-space: nowrap; }
-.lp-hero .lp-type { color: var(--lp-brand-text); }
+/* The typed word is in Playfair Display. It sits in a box as wide as the longest word (home.js adds one
+   hidden copy of every word to size it), so "Make your" never shifts while the word types and deletes. */
+.lp-hero .lp-type {
+  display: inline-grid;
+  justify-items: start;
+  text-align: left;
+  color: var(--lp-brand-text);
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.lp-hero .lp-type > * { grid-area: 1 / 1; }
+.lp-hero .lp-type-size { visibility: hidden; padding-right: 0.12em; } /* room for the caret */
 .lp-hero .lp-caret { display: inline-block; width: 0.06em; height: 0.85em; margin-left: 0.06em; vertical-align: -0.08em; background: var(--lp-brand-text); animation: lp-blink 1s steps(1) infinite; }
 @keyframes lp-blink { 50% { opacity: 0; } }
 
