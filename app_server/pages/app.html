@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Essay Doctor Quick Tools</title>
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/app.css?v=quick-12">
+<link rel="stylesheet" href="/app.css?v=quick-13">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="color-scheme" content="light dark">
 <script src="/theme.js"></script>
@@ -55,17 +55,20 @@
 </div>
 
 <main class="quick" id="quick" role="tabpanel">
-  <section class="panel quick-panel">
+  <div class="qd-hero">
+    <span class="qd-mark" aria-hidden="true"><span class="logo-img"></span></span>
+    <h1 class="qd-title">What are we working on?</h1>
+  </div>
+
+  <section class="quick-panel qd-composer">
     <div class="quick-head">
-      <h1 id="q-title">AI Traits Remover</h1>
+      <h2 id="q-title">AI Traits Remover</h2>
       <p class="hint" id="q-desc"></p>
     </div>
 
     <!-- 1. Text -->
-    <label class="field">
-      <span class="field-row"><span>Your text</span><span class="count" id="q-count">0 words</span></span>
-      <textarea id="q-text" class="quick-text" placeholder="Paste or type your text here..."></textarea>
-    </label>
+    <label class="sr-only" for="q-text">Your text</label>
+    <textarea id="q-text" class="quick-text" placeholder="Paste your text here..."></textarea>
 
     <!-- 2. Settings for the selected tool -->
     <fieldset class="quick-opts" data-for="human">
@@ -90,6 +93,7 @@
     <!-- 3. Price and run -->
     <p class="form-msg error" id="q-warn" hidden></p>
     <div class="quick-run">
+      <span class="qd-count" id="q-count">0 words</span>
       <p class="price-label" id="q-rate"></p>
       <button type="button" class="button" id="q-run">Run</button>
     </div>
@@ -104,6 +108,44 @@
       <textarea id="q-out-text" class="quick-text" readonly hidden></textarea>
       <dl class="quick-list" id="q-out-list"></dl>
     </section>
+  </section>
+
+  <!-- Tool cards: the same choice as the tabs at the top, with a preview of what each tool gives back. -->
+  <div class="qd-cards" role="group" aria-label="Choose a tool">
+    <button type="button" class="qd-card" data-pick="human" aria-pressed="false">
+      <span class="qd-preview" aria-hidden="true">
+        <span class="qd-chip"><s>87%</s> &rarr; <b>4% AI</b></span>
+        <span class="qd-lines"><i class="old w80"></i><i class="new w60"></i><i class="old w40"></i><i class="new w90"></i><i class="new w70"></i></span>
+      </span>
+      <strong>Remove AI traits</strong>
+      <small>Rewrite text so it reads naturally</small>
+    </button>
+    <button type="button" class="qd-card" data-pick="detect" aria-pressed="false">
+      <span class="qd-preview" aria-hidden="true">
+        <span class="qd-chip"><span class="qd-ring"></span> 72% AI</span>
+        <span class="qd-lines"><i class="hit w90"></i><i class="hit w70"></i><i class="w80"></i><i class="hit w50"></i><i class="w60"></i></span>
+      </span>
+      <strong>Check for AI</strong>
+      <small>See how detectors read your text</small>
+    </button>
+    <button type="button" class="qd-card" data-pick="evaluate" aria-pressed="false">
+      <span class="qd-preview" aria-hidden="true">
+        <span class="qd-chip"><b class="qd-level">B2</b> Upper intermediate</span>
+        <span class="qd-bars"><i style="--v:.8"></i><i style="--v:.55"></i><i style="--v:.7"></i><i style="--v:.9"></i><i style="--v:.45"></i></span>
+      </span>
+      <strong>Evaluate a draft</strong>
+      <small>Scores for style, voice and level</small>
+    </button>
+  </div>
+
+  <!-- Recent runs: kept in this browser only (localStorage); the server stores nothing from quick mode. -->
+  <section class="qd-recent" aria-labelledby="qd-recent-title">
+    <div class="qd-recent-head">
+      <h2 id="qd-recent-title">Recent</h2>
+      <button type="button" class="qd-link" id="recent-clear" hidden>Clear</button>
+    </div>
+    <ul class="qd-recent-list" id="recent-list"></ul>
+    <p class="qd-recent-empty" id="recent-empty">Your last runs show up here. They're saved only in this browser.</p>
   </section>
 </main>
 
@@ -163,6 +205,6 @@
   <div class="form-actions"><button type="button" class="button secondary small" id="credit-history">Payment history</button></div>
 </dialog>
 
-<script src="/app.js?v=quick-15"></script>
+<script src="/app.js?v=quick-16"></script>
 </body>
 </html>

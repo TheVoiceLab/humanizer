@@ -167,6 +167,7 @@
       tab.tabIndex = on ? 0 : -1;
       if (on && focus) tab.focus();
     }
+    for (const card of document.querySelectorAll(".qd-card")) card.setAttribute("aria-pressed", String(card.dataset.pick === id));
     for (const box of document.querySelectorAll(".quick-opts")) box.hidden = box.dataset.for !== id;
     $("quick").setAttribute("aria-labelledby", `tab-${id}`);
     $("q-title").textContent = TOOLS[id].title;
@@ -184,6 +185,11 @@
       if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); select(TOOL_IDS[(i + 1) % TOOL_IDS.length], true); }
       if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); select(TOOL_IDS[(i + TOOL_IDS.length - 1) % TOOL_IDS.length], true); }
     });
+  }
+
+  // The cards under the text box pick a tool too, then put the cursor in the box.
+  for (const card of document.querySelectorAll(".qd-card")) {
+    card.addEventListener("click", () => { select(card.dataset.pick); $("q-text").focus(); });
   }
 
   // ---- price, limits and the Run button ----
@@ -338,6 +344,97 @@
     ]);
   }
 
+  // ---- recent runs: this browser only (localStorage), newest first ----
+  // The server keeps nothing from quick mode, so the list lives with the visitor and Clear removes it.
+  const RECENT_KEY = "ed-quick-recent";
+  const RECENT_MAX = 8;
+  const RECENT_LABEL = { human: "AI traits removed", detect: "AI check", evaluate: "Draft evaluation" };
+  let lastData = null;
+  let lastEngine = "";
+  function readRecent() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      return Array.isArray(list) ? list.filter((r) => r && TOOLS[r.tool] && typeof r.input === "string") : [];
+    } catch { return []; }
+  }
+  function writeRecent(list) {
+    // If the browser runs out of room, keep dropping the oldest entry until it fits.
+    while (list.length) {
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); return; } catch { list.pop(); }
+    }
+    try { localStorage.removeItem(RECENT_KEY); } catch { /* storage blocked */ }
+  }
+  function saveRecent(toolId, input, data, engine) {
+    if (!data) return;
+    const { balance: _ignored, ...result } = data; // the balance is stale by the next visit
+    const entry = { id: Date.now(), tool: toolId, input: input.slice(0, 80000), data: result, engine, at: Date.now() };
+    writeRecent([entry, ...readRecent()].slice(0, RECENT_MAX));
+    renderRecent();
+  }
+  // One short fact about the result, shown next to the tool name.
+  function recentFact(r) {
+    const d = r.data || {};
+    if (r.tool === "detect" && d.report && typeof d.report.fraction_ai === "number") return `${Math.round(d.report.fraction_ai * 100)}% AI`;
+    if (r.tool === "evaluate" && d.metrics && d.metrics.cefr) return `CEFR ${d.metrics.cefr}`;
+    return "";
+  }
+  function ago(ms) {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
+    return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+  function renderRecent() {
+    const list = readRecent();
+    const ul = $("recent-list");
+    ul.replaceChildren();
+    $("recent-empty").hidden = list.length > 0;
+    $("recent-clear").hidden = list.length === 0;
+    for (const r of list) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `qd-recent-item tool-${r.tool}`;
+      const icon = document.createElement("span");
+      icon.className = "qd-recent-icon";
+      icon.setAttribute("aria-hidden", "true");
+      const title = document.createElement("span");
+      title.className = "qd-recent-title";
+      // User text goes in as textContent only, never as HTML.
+      const words = r.input.trim().split(/\s+/);
+      title.textContent = words.slice(0, 8).join(" ") + (words.length > 8 ? "…" : "");
+      const meta = document.createElement("span");
+      meta.className = "qd-recent-meta";
+      const fact = recentFact(r);
+      meta.textContent = `${RECENT_LABEL[r.tool]}${fact ? ` · ${fact}` : ""} · ${wordsOf(r.input).toLocaleString()} words`;
+      const when = document.createElement("time");
+      when.className = "qd-recent-when";
+      when.dateTime = new Date(r.at).toISOString();
+      when.textContent = ago(r.at);
+      b.append(icon, title, meta, when);
+      b.addEventListener("click", () => openRecent(r));
+      li.append(b);
+      ul.append(li);
+    }
+  }
+  function openRecent(r) {
+    if (busy) return;
+    select(r.tool);
+    text.value = r.input;
+    paint();
+    if (r.tool === "human") showHuman(r.data);
+    else if (r.tool === "detect") showDetect(r.data);
+    else showEvaluate(r.data, r.engine || "");
+    $("q-out").hidden = false;
+    $("quick").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("recent-clear").addEventListener("click", () => {
+    try { localStorage.removeItem(RECENT_KEY); } catch { /* storage blocked */ }
+    renderRecent();
+  });
+
   // ---- run ----
   $("q-run").addEventListener("click", async () => {
     if (busy) return;
@@ -351,23 +448,29 @@
     clearOutput();
     showMessage(tool === "detect" ? "Checking your text…" : tool === "evaluate" ? "Evaluating your text…" : "Rewriting your text…", false, true);
     try {
+      lastEngine = "";
       if (tool === "human") {
         const data = await postJSON("/api/humanize", { text: input, intensity: checked("human-level").value });
         setBalance(data.balance);
         showHuman(data);
+        lastData = data;
       } else if (tool === "detect") {
         const data = await postJSON("/api/detect", { text: input, detector: checked("detector").value });
         setBalance(data.balance);
         showDetect(data);
+        lastData = data;
       } else {
         const engine = checked("engine");
         // No draftId: the server evaluates and charges, and stores nothing.
         const data = await postJSON("/api/evaluate", { text: input, doctor: engine.value });
         setBalance(data.balance);
-        showEvaluate(data, engine.closest("label").querySelector("strong").textContent);
+        lastEngine = engine.closest("label").querySelector("strong").textContent;
+        showEvaluate(data, lastEngine);
+        lastData = data;
       }
       $("q-out").hidden = false;
       showMessage("");
+      saveRecent(tool, input, lastData, lastEngine);
       // On a phone the result lands below the fold, so bring it into view.
       if (window.matchMedia("(max-width: 640px)").matches) $("q-out").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) {
@@ -449,6 +552,7 @@
   } catch { /* storage blocked: the box just starts empty */ }
   if (pending) text.value = pending;
   select(pending ? "human" : location.hash.slice(1));
+  renderRecent();
   refreshCredits();
   handleCheckoutReturn();
   setInterval(() => { if (!document.hidden) refreshCredits(); }, 30000);
