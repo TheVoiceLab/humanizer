@@ -44,6 +44,21 @@
   }
   if (flip && !reduce) { deleting = true; setTimeout(tick, 1600); }
 
+  /* Detector belt: show /logos/<name>.svg (or .png) when the file exists; otherwise keep the styled name. */
+  document.querySelectorAll(".lp-belt-track [data-logo]").forEach(function (item) {
+    var name = item.getAttribute("data-logo");
+    var label = item.textContent.trim();
+    var exts = [".svg", ".png"];
+    (function tryNext(i) {
+      if (i >= exts.length) return;
+      var img = new Image();
+      img.alt = item.getAttribute("aria-hidden") === "true" ? "" : label;
+      img.onload = function () { item.replaceChildren(img); };
+      img.onerror = function () { tryNext(i + 1); };
+      img.src = "/logos/" + name + exts[i];
+    })(0);
+  });
+
   /* Try box */
   var form = document.getElementById("try-form");
   if (!form) return;

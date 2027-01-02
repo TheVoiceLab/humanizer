@@ -432,20 +432,72 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-pane p { margin: 0; font-size: 1.08rem; line-height: 1.75; color: var(--lp-pane-text); }
 .lp-pane .lp-note { margin: 1rem 0 0; color: var(--lp-note); font-size: 0.88rem; }
 
-/* Trust strip */
-.lp-strip { border-block: 1px solid var(--lp-line); background: var(--lp-tint); }
-.lp-strip ul {
+/* Detector belt: names scroll like a conveyor belt and fade out at both edges. No bar behind it. */
+.lp-belt { padding: 2.2rem 0 2.6rem; }
+.lp-belt-label {
+  margin: 0 0 1.3rem;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lp-note);
+}
+/* Narrower than the page, with long soft fades, so the belt never runs edge to edge. */
+.lp-belt-view {
+  max-width: 54rem;
+  margin: 0 auto;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28%, #000 72%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28%, #000 72%, transparent);
+}
+.lp-belt-track {
   list-style: none;
   margin: 0;
-  padding: 1.3rem 0;
+  padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.6rem 2.6rem;
-  color: var(--lp-body);
-  font-weight: 600;
+  align-items: center;
+  gap: 4.5rem;
+  width: max-content;
+  padding-right: 4.5rem; /* same as the gap, so the two copies join evenly */
+  animation: lp-belt 38s linear infinite;
 }
-.lp-strip li::before { content: "\2713"; margin-right: 0.5rem; color: var(--lp-good); font-weight: 800; }
+.lp-belt-view:hover .lp-belt-track { animation-play-state: paused; }
+@keyframes lp-belt { to { transform: translateX(-50%); } }
+/* White in dark mode; the same ink colour in light mode so the names stay visible. */
+.lp-belt-track li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  color: var(--lp-ink);
+  opacity: 0.9;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+/* Shown as text until its logo file arrives (or if a file fails to load). */
+.lp-belt-track li { font-weight: 700; letter-spacing: -0.01em; }
+.lp-logo-bars {
+  width: 1.15rem;
+  height: 0.95rem;
+  background:
+    linear-gradient(currentColor 0 0) 0 0 / 100% 3px no-repeat,
+    linear-gradient(currentColor 0 0) 0 50% / 75% 3px no-repeat,
+    linear-gradient(currentColor 0 0) 0 100% / 50% 3px no-repeat;
+}
+/* Real logo files (pages/logos/*.svg or .png) are turned white in dark mode, near-black in light mode. */
+.lp-belt-track img { display: block; height: 1.9rem; width: auto; filter: brightness(0); }
+:root[data-theme="dark"] .lp-belt-track img { filter: brightness(0) invert(1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .lp-belt-track img { filter: brightness(0) invert(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-belt-track { animation: none; flex-wrap: wrap; justify-content: center; width: auto; gap: 1.5rem 3rem; padding: 0 1.5rem; }
+  .lp-belt-track li[aria-hidden="true"] { display: none; }
+  .lp-belt-view { -webkit-mask-image: none; mask-image: none; }
+}
+@media (max-width: 560px) {
+  .lp-belt-track { gap: 3rem; padding-right: 3rem; }
+  .lp-belt-track li { font-size: 1.2rem; }
+}
 
 /* Sections */
 .lp-section { padding: 5.5rem 0; }
