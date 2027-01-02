@@ -71,7 +71,7 @@ def create_checkout(s: Settings, user: dict, amount_cents: int, return_to: str =
                 "currency": "usd",
                 "unit_amount": amount_cents,
                 "product_data": {
-                    "name": f"{credits:,} Essay.Doctor credits",
+                    "name": f"{credits:,} Essay Doctor credits",
                     "description": "Credits are non-refundable. The payment platform keeps $0.30 + 3%.",
                 },
             },
@@ -95,7 +95,7 @@ def fulfill(session: dict) -> dict:
     """
     metadata = session.get("metadata") or {}
     if metadata.get("kind") != KIND or session.get("mode") != "payment":
-        raise CreditError("That payment isn't an Essay.Doctor credit purchase.")
+        raise CreditError("That payment isn't an Essay Doctor credit purchase.")
     if session.get("payment_status") != "paid":
         return {"added": 0, "pending": True}
     amount = session.get("amount_total")
